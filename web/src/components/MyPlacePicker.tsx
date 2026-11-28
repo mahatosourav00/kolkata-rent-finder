@@ -1,0 +1,134 @@
+import { useEffect, useState } from 'react'
+import { searchLocal, searchWider, setMyPlace, useMyPlace, type PlaceHit } from '../lib/myplace'
+
+/** Set the office or college that distances are measured from. Stays on this phone only. */
+export function MyPlacePicker() {
+  const place = useMyPlace()
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState<PlaceHit[]>([])
+  const [state, setState] = useState<'idle' | 'busy' | 'none' | 'error'>('idle')
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    const t = setTimeout(() => {
+      searchLocal(q).then((h) => {
+        if (!live) return
+        setHits(h)
+        setState(q.trim().length >= 2 && h.length === 0 ? 'none' : 'idle')
+      })
+    }, 150)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [q, open])
+
+  const pick = (h: { label: string; lat: number; lng: number }) => {
+    setMyPlace({ label: h.label, lat: h.lat, lng: h.lng })
+    setOpen(false)
+    setQ('')
+    setHits([])
+  }
+
+  const wider = async () => {
+    setState('busy')
+    try {
+      const h = await searchWider(q)
+      setHits(h)
+      setState(h.length ? 'idle' : 'none')
+    } catch (e) {
+      setMsg((e as Error).message)
+      setState('error')
+    }
+  }
+
+  const here = () => {
+    if (!navigator.geolocation) {
+      setMsg('This browser can’t share your location.')
+      setState('error')
+      return
+    }
+    setState('busy')
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setState('idle')
+        pick({ label: 'Where I was', lat: pos.coords.latitude, lng: pos.coords.longitude })
+      },
+      () => {
+        setMsg('Location was blocked or unavailable. Search by name instead.')
+        setState('error')
+      },
+      { enableHighAccuracy: false, timeout: 10000 },
+    )
+  }
+
+  if (!open)
+    return (
+      <div className="myplace">
+        <span className="myplace__label">Distances from</span>
+        {place ? (
+          <span className="myplace__row">
+            <strong>{place.label}</strong>
+            <button type="button" className="link-btn" onClick={() => setOpen(true)}>
+              Change
+            </button>
+            <button type="button" className="link-btn" onClick={() => setMyPlace(null)}>
+              Remove
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="btn btn--secondary btn--block" onClick={() => setOpen(true)}>
+            Set your office or college
+          </button>
+        )}
+      </div>
+    )
+
+  return (
+    <div className="myplace myplace--open">
+      <label className="label">
+        Your office, college or any place you go daily
+        <input
+          className="input"
+          type="search"
+          value={q}
+          autoFocus
+          placeholder="For example Sector V, Jadavpur University, Howrah"
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+        />
+      </label>
+      {hits.length > 0 && (
+        <ul className="hits" aria-label="Matching places">
+          {hits.map((h) => (
+            <li key={`${h.kind}|${h.label}|${h.lat}`}>
+              <button type="button" className="hit" onClick={() => pick(h)}>
+                <span className="hit__name">{h.label}</span>
+                <span className="hit__kind">{h.kind}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {state === 'none' && <p className="small muted">Nothing on our list matches.</p>}
+      {state === 'error' && <p className="form__error small">{msg}</p>}
+      <div className="actions">
+        {q.trim().length >= 3 && (
+          <button type="button" className="btn btn--secondary" onClick={wider} disabled={state === 'busy'} aria-busy={state === 'busy'}>
+            {state === 'busy' ? 'Searching…' : 'Search all addresses'}
+          </button>
+        )}
+        <button type="button" className="btn btn--secondary" onClick={here} disabled={state === 'busy'}>
+          Use where I am now
+        </button>
+        <button type="button" className="link-btn" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      <p className="small muted">Saved on this phone only. Address search uses OpenStreetMap.</p>
+    </div>
+  )
+}

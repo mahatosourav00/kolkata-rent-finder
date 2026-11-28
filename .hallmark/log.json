@@ -1,0 +1,26 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "grid",
+  "axes": "light/grotesk-sans/cool",
+  "hero": "none (app)",
+  "nav": "top bar + bottom tabs",
+  "footer": "quiet links",
+  "imagery": "none; map",
+  "photos": [],
+  "entry": "search",
+  "fingerprint": "rent-index+budget-field+list-map",
+  "sections": [
+   "finder",
+   "results",
+   "map",
+   "portals"
+  ],
+  "signature": "rent index over ultramarine budget field",
+  "waived": [],
+  "prompt": "Kolkata rental finder PWA",
+  "date": "2026-11-28",
+  "mode": "build"
+ }
+]

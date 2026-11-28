@@ -1,0 +1,77 @@
+/* Kolkata Rent Finder tokens. Light is the default; dark follows the phone unless the person picks.
+ * Accent: Kolkata taxi yellow, used as a fill (tags, chosen chips, the main action) with dark text on it.
+ * As text, light mode uses a deep amber (yellow on white is unreadable); dark mode uses the yellow itself. */
+:root {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.125rem; --text-xl: 1.375rem; --text-2xl: 1.75rem; --text-3xl: 2.25rem;
+  --text-display-s: 1.375rem; --text-display: 2.25rem; --text-section: 1.375rem; --text-title: 1.125rem; --text-lead: 1.125rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 200ms; --dur-long: 380ms;
+  --container: 1200px; --gutter: 40px; --gap-columns: 24px; --section-gap-s: 80px; --section-gap: 112px; --section-gap-l: 144px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  --color-paper: oklch(97.2% 0.004 85);
+  --color-paper-2: oklch(93.8% 0.006 85);
+  --color-paper-3: oklch(89.5% 0.008 85);
+  --color-surface: oklch(99.4% 0.002 85 / 0.9);
+  --color-surface-solid: oklch(99.4% 0.002 85);
+  --color-ink: oklch(21% 0.012 75);
+  --color-ink-2: oklch(36% 0.012 75);
+  --color-muted: oklch(49% 0.012 75);
+  --color-rule: oklch(88% 0.007 85);
+  --color-mark: oklch(86.5% 0.172 93);
+  --color-mark-ink: oklch(21% 0.03 75);
+  --color-mark-text: oklch(50% 0.115 72);
+  --color-accent: var(--color-mark-text);
+  --color-focus: oklch(50% 0.115 72);
+  --color-error: oklch(53% 0.19 27); --color-success: oklch(52% 0.12 150);
+  --color-scrim: oklch(15% 0.01 75 / 0.45);
+  --shadow-panel: 0 10px 34px oklch(20% 0.02 75 / 0.14), 0 0 0 1px oklch(20% 0.02 75 / 0.07);
+  /* Nearby places on the map and in the card, one hue per group. */
+  --color-poi-transport: oklch(52% 0.16 250); --color-poi-needs: oklch(55% 0.14 150); --color-poi-health: oklch(55% 0.19 25); --color-poi-leisure: oklch(52% 0.14 305);
+
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif; --font-body: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: var(--font-display);
+  --radius-card: 18px; --radius-control: 12px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
+  --tracking-display: -0.025em; --display-weight: 650;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(15.5% 0.006 75);
+  --color-paper-2: oklch(23.5% 0.007 75);
+  --color-paper-3: oklch(30% 0.008 75);
+  --color-surface: oklch(18.5% 0.007 75 / 0.86);
+  --color-surface-solid: oklch(18.5% 0.007 75);
+  --color-ink: oklch(95.5% 0.006 85);
+  --color-ink-2: oklch(84% 0.008 85);
+  --color-muted: oklch(68% 0.01 85);
+  --color-rule: oklch(29% 0.008 75);
+  --color-mark-text: oklch(87% 0.16 93);
+  --color-focus: oklch(87% 0.16 93);
+  --color-error: oklch(70% 0.16 27); --color-success: oklch(74% 0.13 150);
+  --color-scrim: oklch(5% 0.01 75 / 0.6);
+  --shadow-panel: 0 12px 40px oklch(0% 0 0 / 0.5), 0 0 0 1px oklch(100% 0 0 / 0.07);
+  --color-poi-transport: oklch(72% 0.13 245); --color-poi-needs: oklch(74% 0.14 150); --color-poi-health: oklch(70% 0.16 25); --color-poi-leisure: oklch(72% 0.12 305);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-paper: oklch(15.5% 0.006 75);
+    --color-paper-2: oklch(23.5% 0.007 75);
+    --color-paper-3: oklch(30% 0.008 75);
+    --color-surface: oklch(18.5% 0.007 75 / 0.86);
+    --color-surface-solid: oklch(18.5% 0.007 75);
+    --color-ink: oklch(95.5% 0.006 85);
+    --color-ink-2: oklch(84% 0.008 85);
+    --color-muted: oklch(68% 0.01 85);
+    --color-rule: oklch(29% 0.008 75);
+    --color-mark-text: oklch(87% 0.16 93);
+    --color-focus: oklch(87% 0.16 93);
+    --color-error: oklch(70% 0.16 27); --color-success: oklch(74% 0.13 150);
+    --color-scrim: oklch(5% 0.01 75 / 0.6);
+    --shadow-panel: 0 12px 40px oklch(0% 0 0 / 0.5), 0 0 0 1px oklch(100% 0 0 / 0.07);
+    --color-poi-transport: oklch(72% 0.13 245); --color-poi-needs: oklch(74% 0.14 150); --color-poi-health: oklch(70% 0.16 25); --color-poi-leisure: oklch(72% 0.12 305);
+  }
+}
