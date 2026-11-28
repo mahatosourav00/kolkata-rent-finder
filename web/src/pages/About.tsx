@@ -27,8 +27,9 @@ export function AboutPage() {
         <p>99acres, Housing.com, OLX and Facebook groups don’t allow collection, so we link to their Kolkata searches instead.</p>
         <h2>Removal requests</h2>
         <p>
-          If you run one of these sites or posted a listing and want it removed, open an issue on the project’s GitHub page
-          and we will take it down.
+          If you run one of these sites or posted a listing and want it removed,{' '}
+          <a href="https://github.com/mahatosourav00/kolkata-rent-finder/issues">open an issue on the project’s GitHub page</a> and we will take it
+          down.
         </p>
         {latest.length > 0 && (
           <>
