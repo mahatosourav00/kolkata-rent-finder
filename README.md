@@ -93,7 +93,7 @@ flowchart LR
 | `data/areas.json` | About 70 areas of Kolkata and around, with name aliases and centres. Shared by the collector and the app |
 | `data/places.json` | Stations, bus stops, markets, hospitals and more, plus the metro lines, from OpenStreetMap |
 | `data/commutes.json` | Optional car times from each area to the main hubs |
-| `supabase/migrations/` | Tables, row-level security, reports, caps and summaries (0001 to 0007) |
+| `supabase/migrations/` | Tables, row-level security, reports, caps and summaries (0001 to 0008) |
 | `.github/workflows/` | `collect.yml` (every 6 hours), `places.yml` (weekly), `test.yml` (every push) |
 | `scripts/` | `probe_sources.py` re-checks which sites can be collected; `fetch_places.py` refreshes places; `area_commutes.py` builds commute times |
 | `docs/sources.md` | The record of what each site allows and why |
@@ -141,6 +141,7 @@ cd collector; uv run python -m krf.run --dry-run --max-pages 3 --out sample.json
    | `0005_details_charges.sql` | Fuller listing details, and charges visitors report |
    | `0006_more_sources.sql` | Lets PropertyWala listings in |
    | `0007_bulk_shares.sql` | Up to 60 shared Facebook links per person, 40 an hour, for bulk paste |
+   | `0008_grants.sql` | Gives the API roles access to the tables (newer Supabase projects don't do this automatically). Row-level security still applies |
 
 3. Database > Extensions: enable `pg_cron`. Then run the commented `cron.schedule(...)` line at the end of `0001_init.sql`, which clears out expired listings weekly.
 4. Authentication > Providers: turn on **Email**. For **Google** sign-in, create an OAuth client in Google Cloud and paste its id and secret.
