@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { monthlyExtras, monthlyMaintenance, moveInCost } from './costs'
-import type { ChargeSummary } from './data'
 import type { Listing } from './types'
 
 const L = (o: Partial<Listing>): Listing => ({ id: 'x', source: 'magicbricks', kind: '1bhk', rent: 10000, deposit: null, poster_kind: 'agent', details: {}, ...o }) as Listing
@@ -25,12 +24,8 @@ describe('money to move in', () => {
     expect(c.lines.find((x) => x.label === 'Security deposit')!.amount).toBe(20000)
     expect(c.lines.find((x) => x.label === 'Brokerage')!.estimate).toBeFalsy()
   })
-  it('prefers what visitors were actually asked over a guess', () => {
-    const r = { reports: 3, brokerage: 5000, brokerage_n: 3, deposit_months: 3, deposit_n: 2, electricity_rate: 9, electricity_n: 2 } as ChargeSummary
-    const c = moveInCost(L({}), r)
-    expect(c.lines.find((x) => x.label === 'Brokerage')!.amount).toBe(5000)
-    expect(c.lines.find((x) => x.label === 'Security deposit')!.amount).toBe(30000)
-    expect(monthlyExtras(L({}), r)).toContain('Electricity at ₹9 per unit (as visitors reported)')
+  it('lists monthly extras the description names', () => {
+    expect(monthlyExtras(L({ details: { terms: ['Electricity ₹8 per unit', 'Lock-in 11 months'] } }))).toEqual(['Electricity at ₹8 per unit', 'Lock-in 11 months'])
   })
 })
 

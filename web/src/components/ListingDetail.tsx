@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { isLive, reportListing, revealContact } from '../lib/data'
 import { daysAgo, kindLabel, rupees, SOURCE_LABEL, type Listing } from '../lib/types'
 import type { Near, Nearby } from '../lib/places'
 import { placeLine } from './ListingRows'
@@ -12,16 +11,7 @@ import { galleryFor } from '../lib/portalPhotos'
 import { MoveInCost } from './MoveInCost'
 import { PhotoGallery } from './PhotoGallery'
 import { SaveButton } from './SaveButton'
-import { VisitFeedback } from './VisitFeedback'
-import { useSession } from './SignIn'
-
-const REASONS = [
-  { id: 'taken', label: 'Already rented out' },
-  { id: 'fake', label: 'Looks fake or a scam' },
-  { id: 'broker', label: 'Broker posing as owner' },
-  { id: 'wrong', label: 'Wrong rent or area' },
-  { id: 'spam', label: 'Spam' },
-]
+import { ReviewLinks } from './ReviewLinks'
 
 function details(l: Listing): [string, string][] {
   const out: [string, string][] = []
@@ -68,10 +58,6 @@ export function ListingDetail({
   const origin = useMyPlace()
   const away = origin ? fromMyPlace(origin, l.lat, l.lng) : null
   const seen = ago(l.last_seen_at)
-  const session = useSession()
-  const [contact, setContact] = useState<string | null>(null)
-  const [reveal, setReveal] = useState<'idle' | 'busy' | 'none'>('idle')
-  const [report, setReport] = useState<'closed' | 'open' | 'busy' | 'done' | 'error'>('closed')
   const [shared, setShared] = useState(false)
 
   const fromPortal = l.source === 'magicbricks' || l.source === 'squareyards' || l.source === 'propertywala' || l.source === 'telegram'
@@ -108,7 +94,7 @@ export function ListingDetail({
         </H>
         <p className="detail__rent">
           {rupees(l.rent)}
-          {l.rent_max ? <span> to {rupees(l.rent_max)}</span> : null}
+          {l.rent_max && l.rent_max > l.rent ? <span> to {rupees(l.rent_max)}</span> : null}
           <small> a month</small>
         </p>
         {price && (
@@ -173,35 +159,6 @@ export function ListingDetail({
             {fromPortal ? `Open on ${SOURCE_LABEL[l.source]}` : 'Open the original post'}
           </a>
         )}
-        {!fromPortal && isLive && l.id && (
-          contact ? (
-            <a className="btn btn--secondary" href={`tel:${contact.replace(/[^\d+]/g, '')}`}>
-              Call {contact}
-            </a>
-          ) : reveal === 'none' ? (
-            <span className="muted small">No phone number given; use the original post.</span>
-          ) : (
-            <button
-              type="button"
-              className={external ? 'btn btn--secondary' : 'btn btn--primary'}
-              disabled={reveal === 'busy'}
-              aria-busy={reveal === 'busy'}
-              onClick={async () => {
-                setReveal('busy')
-                const c = await revealContact(l.id!).catch(() => null)
-                if (c) setContact(c)
-                else setReveal('none')
-              }}
-            >
-              {reveal === 'busy' ? 'Getting number…' : 'Show phone number'}
-            </button>
-          )
-        )}
-        {contact && (
-          <a className="btn btn--secondary" href={`https://wa.me/${contact.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}`} target="_blank" rel="noopener noreferrer">
-            WhatsApp
-          </a>
-        )}
         {l.id && <SaveButton l={l} label />}
         {l.id && (
           <button type="button" className="btn btn--secondary" onClick={share}>
@@ -259,54 +216,12 @@ export function ListingDetail({
         </section>
       )}
 
-      <VisitFeedback l={l} />
+      <ReviewLinks area={l.area_slug} locality={l.locality} society={l.details?.society} />
 
       <p className="note">
-        Never pay a token or advance before seeing the place in person. <Link to="/safety">How to spot a rental scam</Link>
+        Never pay a token or advance before seeing the place in person. If this listing looks fake, report it on {SOURCE_LABEL[l.source]} itself.{' '}
+        <Link to="/safety">How to spot a rental scam</Link>
       </p>
-
-      {isLive && l.id && (
-        <section aria-label="Report this listing" className="report">
-          {report === 'closed' && (
-            <button type="button" className="link-btn" onClick={() => setReport('open')}>
-              Report this listing
-            </button>
-          )}
-          {report === 'done' && <p className="small">Thanks. Listings reported by three people are hidden until we check them.</p>}
-          {(report === 'open' || report === 'busy' || report === 'error') &&
-            (session ? (
-              <fieldset>
-                <legend>What’s wrong?</legend>
-                <div className="chips">
-                  {[...REASONS, ...(gallery ? [{ id: 'photo', label: 'Photos look wrong or fake' }] : [])].map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      className="chip-btn"
-                      disabled={report === 'busy'}
-                      onClick={async () => {
-                        setReport('busy')
-                        try {
-                          await reportListing(l.id!, r.id)
-                          setReport('done')
-                        } catch {
-                          setReport('error')
-                        }
-                      }}
-                    >
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
-                {report === 'error' && <p className="form__error">The report didn’t send. Check your connection and try again.</p>}
-              </fieldset>
-            ) : (
-              <p className="small">
-                <Link to="/mine">Sign in</Link> to report listings. This stops one person hiding other people’s posts.
-              </p>
-            ))}
-        </section>
-      )}
     </article>
   )
 }

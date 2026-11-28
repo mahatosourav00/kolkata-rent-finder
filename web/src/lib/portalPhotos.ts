@@ -4,7 +4,6 @@
  * set VITE_PORTAL_PHOTOS_OFF=magicbricks (or "magicbricks,squareyards,propertywala") in Cloudflare Pages
  * and redeploy, for example if a portal asks us to stop.
  */
-import { photoUrl } from './photos'
 import { SOURCE_LABEL, type Listing } from './types'
 
 const OFF = new Set(
@@ -29,12 +28,10 @@ export interface GalleryItem {
 
 export interface Gallery {
   items: GalleryItem[]
-  credit: string | null // e.g. "Magicbricks"; null for the poster's own uploads
+  credit: string // e.g. "Magicbricks"
 }
 
 export function galleryFor(l: Listing): Gallery | null {
-  const own = [...(l.listing_photos ?? [])].sort((a, b) => a.position - b.position)
-  if (own.length) return { items: own.map((p) => ({ src: photoUrl(p.path), width: p.width, height: p.height, group: 'flat' })), credit: null }
   const prefix = ALLOWED[l.source]
   if (!prefix || OFF.has(l.source)) return null
   const ok = (u: string) => typeof u === 'string' && u.startsWith(prefix)

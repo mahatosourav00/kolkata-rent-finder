@@ -200,8 +200,6 @@ export function Finder({ filters, onChange }: { filters: Filters; onChange: (f: 
               { value: 'squareyards', label: 'Square Yards' },
               { value: 'propertywala', label: 'PropertyWala' },
               { value: 'telegram', label: 'Telegram' },
-              { value: 'community', label: 'Posted here' },
-              { value: 'facebook', label: 'Facebook' },
             ]}
             onPick={(source) => onChange({ ...filters, source })}
           />

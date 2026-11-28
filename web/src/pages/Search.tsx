@@ -136,8 +136,6 @@ export function SearchPage() {
       <nav className="float-nav" aria-label="Main">
         <NavLink to="/areas">Areas</NavLink>
         <NavLink to="/saved">{saved.length ? `Saved (${saved.length})` : 'Saved'}</NavLink>
-        <NavLink to="/post">Post a room</NavLink>
-        <NavLink to="/mine">My posts</NavLink>
         <NavLink to="/safety">Stay safe</NavLink>
         <ThemeToggle />
       </nav>
@@ -158,7 +156,7 @@ export function SearchPage() {
             </Link>
           </div>
           <h1 className="panel__title">Find a place to rent.</h1>
-          {!isLive && <p className="small muted panel__note">Preview: a saved sample of real listings. Posting turns on once the database is connected.</p>}
+          {!isLive && <p className="small muted panel__note">Preview: a saved sample of real listings.</p>}
           <Finder filters={filters} onChange={update} />
           <MyPlacePicker />
 
@@ -218,7 +216,6 @@ export function SearchPage() {
           )}
           <Portals kind={filters.kind} max={filters.max} area={filters.area} />
           <p className="small muted">
-            Found a room on Facebook or WhatsApp? <Link to="/post?mode=link">Add the link</Link> so others can see it too.{' '}
             <Link to="/about">Where listings come from</Link>.
           </p>
         </div>

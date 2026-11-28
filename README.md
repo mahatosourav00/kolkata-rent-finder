@@ -27,24 +27,14 @@ It is built for people hunting for a room in Kolkata: students, people moving fo
   - a **move-in cost** estimate: deposit, brokerage and the first month's rent
 - A **fair-price check** compares the rent with similar places in the same area.
 - **What's nearby**, with walking times, and the trip time to Sector V, Howrah, Sealdah and other hubs.
-- **Area pages** show the rent range and trend, the facilities around, and reviews from people who live there (safety, water, power cuts, transport and more).
-- **Visit feedback:** people who went to see a place can say whether the listing was accurate and what they were actually asked to pay.
+- **Area pages** show the rent range and trend, the facilities around, and links to what residents say about the area on Google Maps and Reddit (reviews are linked, never copied).
 - A **shortlist** with side-by-side compare (rent, move-in cost, brokerage, floor, bathrooms, distances).
-
-**Add**
-- Owners and tenants can post a room with up to 6 photos. The phone number is shown only when someone taps for it.
-- Anyone can add a link to a listing they found elsewhere. On Android, tap **Share** on a Facebook post and choose this app, and the form opens already filled in.
-- **Add many Facebook posts at once** (`/post/many`):
-  1. Copy a stretch of a group's feed and paste it in.
-  2. The app splits it into separate posts and reads the kind of place, the rent and the area from each.
-  3. It flags people *looking* for a place, repeated posts, and posts missing a fact.
-  4. You check the list and add the ticked ones in one go.
-  Only the facts and the link are saved, never the post text, names or numbers.
 
 **Safety**
 - A page on common rental scams (token-advance fraud, fake owners).
-- A report button on every listing; three reports hide it until an admin looks.
 - Brokers are labelled as brokers.
+
+There is no sign-in: the app only reads. Nobody can post, so there is nothing to moderate.
 
 ## Where the listings come from
 
@@ -54,9 +44,7 @@ It is built for people hunting for a room in Kolkata: students, people moving fo
 | Square Yards | Collected | About 250 homes |
 | PropertyWala | Collected | About 80 homes. Its pins are rounded to about 1 km, so they're shown as approximate |
 | Telegram: [Flats and Flatmates Kolkata](https://t.me/s/RentinKolkata) | Collected | A post is kept only if it names a kind of home, a rent and an area |
-| Facebook groups and pages | Added by people | Share-to-app, paste a link, or bulk paste. Facebook forbids automated collection |
-| People using the app | Posted directly | |
-| 99acres, Housing.com, OLX, NoBroker | Linked only | "Search this area on…" buttons open the site with your filters filled in |
+| 99acres, Housing.com, OLX, NoBroker, Facebook groups | Linked only | "Search this area on…" buttons open the site with your filters filled in |
 
 Listings first posted more than 45 days ago are left out. A listing drops off 4 days after its site stops showing it.
 
@@ -79,7 +67,6 @@ flowchart LR
     C[collector<br/>every 6 hours] --> S[(Supabase<br/>Postgres)]
     P[places refresh<br/>weekly] --> D[data/places.json]
   end
-  U[People<br/>post, share, review] --> S
   S --> W[Web app on<br/>Cloudflare Pages]
   D --> W
   O[OpenFreeMap tiles<br/>Esri imagery] --> W
@@ -93,7 +80,7 @@ flowchart LR
 | `data/areas.json` | About 70 areas of Kolkata and around, with name aliases and centres. Shared by the collector and the app |
 | `data/places.json` | Stations, bus stops, markets, hospitals and more, plus the metro lines, from OpenStreetMap |
 | `data/commutes.json` | Optional car times from each area to the main hubs |
-| `supabase/migrations/` | Tables, row-level security, reports, caps and summaries (0001 to 0008) |
+| `supabase/migrations/` | Tables, row-level security, reports, caps and summaries (0001 to 0009) |
 | `.github/workflows/` | `collect.yml` (every 6 hours), `places.yml` (weekly), `test.yml` (every push) |
 | `scripts/` | `probe_sources.py` re-checks which sites can be collected; `fetch_places.py` refreshes places; `area_commutes.py` builds commute times |
 | `docs/sources.md` | The record of what each site allows and why |
@@ -107,7 +94,7 @@ npm --prefix web install
 npm --prefix web run dev
 ```
 
-Open http://localhost:5173. Without Supabase keys the app runs in **preview mode** on `web/public/sample-listings.json`, a saved sample of 3,000 real listings. Browsing works fully; posting is switched off.
+Open http://localhost:5173. Without Supabase keys the app runs in **preview mode** on `web/public/sample-listings.json`, a saved sample of 3,000 real listings. Everything works except the rent trend, which needs the database's history.
 
 Tests:
 
@@ -142,11 +129,10 @@ cd collector; uv run python -m krf.run --dry-run --max-pages 3 --out sample.json
    | `0006_more_sources.sql` | Lets PropertyWala listings in |
    | `0007_bulk_shares.sql` | Up to 60 shared Facebook links per person, 40 an hour, for bulk paste |
    | `0008_grants.sql` | Gives the API roles access to the tables (newer Supabase projects don't do this automatically). Row-level security still applies |
+   | `0009_read_only.sql` | Makes the app read-only: visitors can only read, and only the collector writes |
 
 3. Database > Extensions: enable `pg_cron`. Then run the commented `cron.schedule(...)` line at the end of `0001_init.sql`, which clears out expired listings weekly.
-4. Authentication > Providers: turn on **Email**. For **Google** sign-in, create an OAuth client in Google Cloud and paste its id and secret.
-5. Authentication > URL configuration: set the site URL to your `pages.dev` address (step 3 below).
-6. To moderate: in the Table editor, open `admins` and insert your own user id (from Authentication > Users). Then open `/admin` in the app. Hidden listings, reviews and photos wait there.
+4. Optional: Authentication > Sign In / Providers, turn off **Allow new users to sign up**. The app has no sign-in, so nobody needs an account.
 
 ### 2. GitHub (collection)
 
@@ -168,14 +154,14 @@ Workers & Pages > Create > Pages > Connect to Git, choose this repository, then:
 | Project name | Becomes the address, for example `kolkata-rent` gives `kolkata-rent.pages.dev` |
 | Build command | `npm --prefix web ci && npm --prefix web run build` |
 | Build output directory | `web/dist` |
-| Environment variables | `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the anon key is meant to be public) |
+| Environment variables | `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the publishable or anon key, which is meant to be public) |
 | Optional | `VITE_PORTAL_PHOTOS_OFF=magicbricks` (or a comma-separated list) stops showing that site's photos. Redeploy after changing it |
 
 Every push to `main` redeploys. No redirect rules are needed, because Pages serves `index.html` for every route of a single-page app.
 
 ### Sharing it
 
-Put the `pages.dev` link in an Instagram bio, a story link sticker or a QR code. Instagram and Facebook open links in their own browser, where "Add to Home screen" and Share-to-app don't work. Tell people to tap **⋮ > Open in Chrome**, then **Add to Home screen**.
+Put the `pages.dev` link in an Instagram bio, a story link sticker or a QR code. Instagram and Facebook open links in their own browser, where "Add to Home screen" doesn't work. Tell people to tap **⋮ > Open in Chrome**, then **Add to Home screen**.
 
 ## Configuration
 

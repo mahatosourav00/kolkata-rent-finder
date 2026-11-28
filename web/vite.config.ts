@@ -29,12 +29,6 @@ export default defineConfig({
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: '/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
-        // Android: "Share" a Facebook post (or any link) straight into the app.
-        share_target: {
-          action: '/share',
-          method: 'GET',
-          params: { title: 'title', text: 'text', url: 'url' },
-        },
       },
       workbox: {
         navigateFallback: '/index.html',

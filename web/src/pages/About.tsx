@@ -17,14 +17,16 @@ export function AboutPage() {
         <p className="lead">Kolkata Rent Finder gathers rentals from several places into one search, free and without ads.</p>
         <h2>Collected every six hours</h2>
         <p>
-          Magicbricks rentals and PGs, and Square Yards rentals. We read their public search pages slowly, follow their
-          robots.txt rules and stop if a site blocks us. We keep only facts (type, rent, area, date) and a link back. Photos,
-          descriptions and contact details stay on the original site.
+          Magicbricks rentals and PGs, Square Yards and PropertyWala rentals, and the public Telegram channel Flats and
+          Flatmates Kolkata. We read public pages slowly, follow each site’s robots.txt rules and stop if a site blocks us. We
+          keep only facts (type, rent, area, date) and a link back. Descriptions and contact details stay on the original
+          site; photos are shown from the site’s own servers with credit.
         </p>
-        <h2>Added by people</h2>
-        <p>Owners and tenants post rooms here, and anyone can add a link to a post they found on Facebook or elsewhere.</p>
         <h2>Linked, not collected</h2>
-        <p>99acres, Housing.com, OLX and Facebook groups don’t allow collection, so we link to their Kolkata searches instead.</p>
+        <p>
+          99acres, Housing.com, OLX, NoBroker and Facebook groups don’t allow collection, so we link to their Kolkata searches
+          instead. Reviews of areas and buildings are linked the same way, to Google Maps and Reddit, never copied.
+        </p>
         <h2>Removal requests</h2>
         <p>
           If you run one of these sites or posted a listing and want it removed,{' '}

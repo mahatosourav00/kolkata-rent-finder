@@ -21,7 +21,7 @@ export function SafetyPage() {
         <h2>Brokers</h2>
         <p>Brokers are legal and sometimes useful. Ask their fee upfront; it’s usually one month’s rent or less. Listings marked “Broker” here come from a broker.</p>
         <h2>If something feels wrong</h2>
-        <p>Use “Report this listing” on the listing. If you lost money, call the national cyber-crime helpline 1930 at once, or report it at cybercrime.gov.in.</p>
+        <p>Report it on the site it came from (Magicbricks, Square Yards and the others each have a report option). If you lost money, call the national cyber-crime helpline 1930 at once, or report it at cybercrime.gov.in.</p>
       </article>
     </div>
   )

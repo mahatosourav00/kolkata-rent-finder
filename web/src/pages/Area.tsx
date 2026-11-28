@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AreaFacilities, AreaTrips, NearbyAreas } from '../components/AreaFacts'
-import { AreaReviews } from '../components/AreaReviews'
+import { ReviewLinks } from '../components/ReviewLinks'
 import { Portals } from '../components/Portals'
 import { RentTrend } from '../components/RentTrend'
 import { useRentStats } from '../lib/insights'
@@ -94,10 +94,7 @@ export function AreaPage() {
           <h2 id="trips">Getting to the main places</h2>
           <AreaTrips area={area} />
         </section>
-        <section aria-labelledby="reviews">
-          <h2 id="reviews">What people here say</h2>
-          <AreaReviews slug={area.slug} name={area.name} />
-        </section>
+        <ReviewLinks heading="h2" area={area.slug} />
         <section aria-labelledby="nearby-areas">
           <h2 id="nearby-areas">Areas next door</h2>
           <NearbyAreas area={area} stats={allStats} />

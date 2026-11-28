@@ -1,5 +1,5 @@
 export type Kind = 'rk' | '1bhk' | '2bhk' | '3bhk' | '4bhk' | 'pg' | 'shared' | 'house'
-export type Source = 'magicbricks' | 'squareyards' | 'propertywala' | 'telegram' | 'community' | 'facebook' | 'link'
+export type Source = 'magicbricks' | 'squareyards' | 'propertywala' | 'telegram'
 
 /** Further facts from the source site. Every key is optional; portals fill different ones. */
 export interface ListingDetails {
@@ -52,8 +52,6 @@ export interface Listing {
   posted_at: string | null
   status?: 'active' | 'taken' | 'hidden'
   expires_at?: string
-  created_by?: string | null
-  report_count?: number
   /** The source gave no usable pin; it sits near the area centre. */
   loc_approx?: boolean
   /** Metres to the nearest metro station, railway station and hospital (null: none within 2 km). */
@@ -62,8 +60,6 @@ export interface Listing {
   hospital_m?: number | null
   /** When the collector last saw it on the source site. */
   last_seen_at?: string | null
-  /** People's own photos (posts made here only), in display order once sorted by position. */
-  listing_photos?: { id?: string; path: string; width: number; height: number; position: number }[]
   details?: ListingDetails
 }
 
@@ -85,9 +81,6 @@ export const SOURCE_LABEL: Record<Source, string> = {
   squareyards: 'Square Yards',
   propertywala: 'PropertyWala',
   telegram: 'Telegram',
-  community: 'Posted here',
-  facebook: 'Facebook',
-  link: 'Shared link',
 }
 
 const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
