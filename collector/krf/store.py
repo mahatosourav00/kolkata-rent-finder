@@ -21,11 +21,11 @@ class SupabaseStore:
         self.key = service_key or os.environ["SUPABASE_SERVICE_KEY"]
 
     def _req(self, method: str, path: str, body=None, prefer: str | None = None):
-        headers = {
-            "apikey": self.key,
-            "Authorization": f"Bearer {self.key}",
-            "Content-Type": "application/json",
-        }
+        headers = {"apikey": self.key, "Content-Type": "application/json"}
+        # Legacy service_role keys are JWTs and go in Authorization too. The newer
+        # sb_secret_ keys are not JWTs: Supabase reads them from apikey alone.
+        if self.key.startswith("eyJ"):
+            headers["Authorization"] = f"Bearer {self.key}"
         if prefer:
             headers["Prefer"] = prefer
         data = json.dumps(body).encode() if body is not None else None
