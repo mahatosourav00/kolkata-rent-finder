@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -13,6 +14,12 @@ from .models import Listing
 # Runs happen every 6 hours, so a listing that vanishes from the portal drops
 # off within a few days, and one failed run does not empty the map.
 KEEP_AFTER_LAST_SEEN = timedelta(days=4)
+
+
+def unique(listings: list[Listing]) -> list[Listing]:
+    """One row per (source, source_id), keeping the last one seen. Portals repeat a listing
+    across result pages, and Postgres refuses a batch that upserts the same row twice."""
+    return list({(x.source, x.source_id): x for x in listings}.values())
 
 
 class SupabaseStore:
@@ -30,14 +37,18 @@ class SupabaseStore:
             headers["Prefer"] = prefer
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(f"{self.url}/rest/v1/{path}", data=data, method=method, headers=headers)
-        with urllib.request.urlopen(req, timeout=60) as r:
-            raw = r.read()
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                raw = r.read()
+        except urllib.error.HTTPError as e:
+            # Supabase says why in the body (a missing column, a broken rule); keep it.
+            raise RuntimeError(f"{method} {path.split('?')[0]}: HTTP {e.code}: {e.read().decode(errors='replace')[:500]}") from None
         return json.loads(raw) if raw else None
 
     def upsert(self, listings: list[Listing], batch: int = 500) -> int:
         now = datetime.now(timezone.utc)
         rows = []
-        for x in listings:
+        for x in unique(listings):
             row = x.to_row()
             keep_until = now + KEEP_AFTER_LAST_SEEN
             if x.expires_at and x.expires_at < keep_until:

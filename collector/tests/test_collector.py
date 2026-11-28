@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from krf import areas
+from krf.models import Listing
 from krf.normalize import kind_from_bedrooms, parse_free_text
 from krf.sources import magicbricks, squareyards, telegram
 
@@ -247,3 +248,19 @@ def test_telegram_walks_back_through_older_pages():
         "https://t.me/s/RentinKolkata?before=899",
     ]
     assert len(out) == 3
+
+
+def test_store_keeps_one_row_per_listing():
+    from krf.store import unique
+    a = Listing(source="magicbricks", source_id="1", source_url="u", kind="1bhk", rent=9000, title="a")
+    b = Listing(source="magicbricks", source_id="1", source_url="u", kind="1bhk", rent=9500, title="b")
+    c = Listing(source="squareyards", source_id="1", source_url="u", kind="1bhk", rent=9000, title="c")
+    assert [x.title for x in unique([a, b, c])] == ["b", "c"]
+
+
+def test_junk_pins_and_rents_are_cleaned():
+    from krf.normalize import finish, sane
+    x = finish(Listing(source="magicbricks", source_id="9", source_url="u", kind="1bhk", rent=15000, title="t",
+                       locality="Behala", lat=0.0, lng=0.0, rent_max=15000))
+    assert x.lat is not None and 21 <= x.lat <= 24 and x.loc_approx and x.rent_max is None
+    assert not sane(Listing(source="magicbricks", source_id="8", source_url="u", kind="1bhk", rent=10_000_000, title="t"))

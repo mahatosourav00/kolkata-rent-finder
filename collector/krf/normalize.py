@@ -181,12 +181,23 @@ def facilities(details: dict) -> list[str]:
     return has
 
 
+def sane(listing: Listing) -> bool:
+    """Rents outside the database's range are typos or sale prices (₹1 crore and up); skip them."""
+    return 500 <= listing.rent <= 5_000_000
+
+
 def finish(listing: Listing) -> Listing:
     """Assign an area and make sure the pin sits inside it.
 
     If the portal's coordinates are far from the matched area (often a city
     centroid), place the pin near the area centre with a stable small offset.
     """
+    # Portals send 0,0 (or other junk) when they have no pin. Anything outside the
+    # database's box around Kolkata counts as no pin at all.
+    if listing.lat is None or listing.lng is None or not (21 <= listing.lat <= 24 and 87 <= listing.lng <= 89.5):
+        listing.lat = listing.lng = None
+    if listing.rent_max is not None and listing.rent_max <= listing.rent:
+        listing.rent_max = None
     listing.area_slug = listing.area_slug or areas.resolve(listing.locality, listing.lat, listing.lng)
     if listing.area_slug:
         c = areas.centre(listing.area_slug)

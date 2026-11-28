@@ -14,6 +14,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from .http import Blocked, Fetcher
+from .normalize import sane
 from .sources import ADAPTERS, magicbricks, propertywala, squareyards
 
 # Listings first posted longer ago than this are skipped: in Kolkata most rooms go within weeks,
@@ -60,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
         listings, error, too_old = [], None, 0
         try:
             for x in collect(source, fetcher, args.max_pages):
+                if not sane(x):
+                    continue
                 if fresh(x):
                     listings.append(x)
                 else:
@@ -69,7 +72,12 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             error = traceback.format_exc(limit=3)
         # Keep what we got before a failure; partial data is still fresh data.
-        upserted = store.upsert(listings) if (store and listings) else 0
+        upserted = 0
+        if store and listings:
+            try:
+                upserted = store.upsert(listings)
+            except Exception as e:  # noqa: BLE001 - record it and carry on with the next site
+                error = f"saving failed: {e}"
         ok = error is None and (bool(listings) or source == "telegram")
         if not ok:
             failures += 1
