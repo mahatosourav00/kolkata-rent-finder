@@ -218,6 +218,8 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
   const [names, setNames] = useState(() => readPref('krf-map-names', true))
   const [metro, setMetro] = useState(() => readPref('krf-map-metro', true))
   const [layers, setLayers] = useState(false)
+  const needle = useRef<SVGGElement>(null)
+  const [turned, setTurned] = useState(false)
   const look = useRef<Look>({ threeD, mode, glow, names, metro })
   look.current = { threeD, mode, glow, names, metro }
   const fills = useRef<string[]>([])
@@ -262,7 +264,8 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
     m.setPadding(firstPadding.current)
     // Phones pinch to zoom and twist to turn, so they get only the find-me button, up by the thumb.
     const phone = !matchMedia('(min-width: 60rem)').matches
-    if (!phone) m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
+    // Zoom only: our own compass (a clear N) and 2D/3D button replace MapLibre's two-tone needle.
+    if (!phone) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), phone ? 'top-right' : 'bottom-right')
 
     // Runs on the first load and again after every light/dark style swap, which wipes our layers.
@@ -437,6 +440,14 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
       m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
       m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''))
     }
+    // The compass needle turns with the map, so N always points to real north.
+    const turn = () => {
+      const b = m.getBearing()
+      if (needle.current) needle.current.style.transform = `rotate(${-b}deg)`
+      setTurned(Math.abs(b) > 0.5)
+    }
+    m.on('rotate', turn)
+    m.once('load', turn)
     map.current = m
     const ro = new ResizeObserver(() => m.resize())
     ro.observe(el.current)
@@ -545,6 +556,14 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
     if (m && ready.current) applyLook(m, fills.current, { ...look.current, [key]: next })
   }
 
+  /** Turn the map so north is up again (the tilt stays as the 3D setting says). */
+  const north = () => {
+    const m = map.current
+    if (!m) return
+    if (still()) m.jumpTo({ bearing: 0 })
+    else m.easeTo({ bearing: 0, duration: 500 })
+  }
+
   /** Back to the whole city (or the chosen area). */
   const home = () => {
     const m = map.current
@@ -597,10 +616,35 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
             <path d="m12 3 9.5 5L12 13 2.5 8 12 3Zm0 1.7L5.7 8 12 11.3 18.3 8 12 4.7ZM4.1 11.6l7.9 4.2 7.9-4.2 1.6.8L12 17.5l-9.5-5.1 1.6-.8Zm0 4 7.9 4.2 7.9-4.2 1.6.8L12 21.5l-9.5-5.1 1.6-.8Z" />
           </svg>
         </button>
-        <button type="button" className="map-layers__btn" aria-label="Show all of Kolkata again" title="Reset the view" onClick={home}>
+        <button type="button" className="map-layers__btn" aria-label="Show all of Kolkata again" data-tip="Whole city" onClick={home}>
           <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="currentColor">
             <path d="M12 3 2 11.5l1 1.2L5 11v10h14V11l2 1.7 1-1.2L12 3Zm5 16.5h-3.5V14h-3v5.5H7V9.7l5-4.3 5 4.3v9.8Z" />
           </svg>
+        </button>
+        <button
+          type="button"
+          className="map-layers__btn compass"
+          data-turned={turned || undefined}
+          aria-label={turned ? 'Turn the map so north is up' : 'North is up'}
+          data-tip={turned ? 'Face north' : 'North is up'}
+          onClick={north}
+        >
+          <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+            <g ref={needle} className="compass__needle">
+              <path className="compass__n-tip" d="M16 3.5 19.4 16h-6.8L16 3.5Z" />
+              <path className="compass__s-tip" d="M16 28.5 12.6 16h6.8L16 28.5Z" />
+              <text x="16" y="12.6" textAnchor="middle" className="compass__n">N</text>
+            </g>
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="map-layers__btn view-btn"
+          aria-label={threeD ? 'Switch to a flat 2D map' : 'Switch to a tilted 3D map'}
+          data-tip={threeD ? 'Flat map' : 'Tilted 3D map'}
+          onClick={toggle3D}
+        >
+          {threeD ? '2D' : '3D'}
         </button>
         {layers && (
           <div className="map-layers__menu" role="group" aria-label="Map layers">

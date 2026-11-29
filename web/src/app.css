@@ -224,7 +224,7 @@ legend { padding: 0; font-weight: 500; font-size: var(--text-sm); color: var(--c
   .searchbar__on { position: absolute; top: 11px; right: 11px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-mark); box-shadow: 0 0 0 2px var(--color-surface-solid); }
 
   .map-layers { position: absolute; z-index: 2; top: calc(var(--search-h) + var(--space-xs)); right: var(--space-sm); display: flex; }
-  .map-wrap .maplibregl-ctrl-top-right { top: calc(var(--search-h) + var(--space-xs) + 44px * 2 + var(--space-xs)); right: 0; }
+  .map-wrap .maplibregl-ctrl-top-right { top: calc(var(--search-h) + var(--space-xs) + 44px * 4 + var(--space-xs) * 3); right: 0; }
   .map-wrap .maplibregl-ctrl-top-right .maplibregl-ctrl-group { border-radius: 50%; overflow: hidden; margin: var(--space-xs) var(--space-sm) 0 0; }
   .map-wrap .maplibregl-ctrl-top-right .maplibregl-ctrl-group button { width: 44px; height: 44px; }
   .map-wrap .maplibregl-ctrl-bottom-right { bottom: var(--sheet-peek); transition: bottom var(--dur-long) var(--ease-out); }
@@ -270,7 +270,7 @@ legend { padding: 0; font-weight: 500; font-size: var(--text-sm); color: var(--c
   .panel { top: var(--space-sm); left: var(--space-sm); bottom: var(--space-sm); width: var(--panel-w); border-radius: var(--radius-card); }
   .float-nav { position: absolute; z-index: 3; top: var(--space-sm); right: var(--space-sm); display: flex; align-items: center; gap: var(--space-3xs); padding: var(--space-2xs); border-radius: var(--radius-pill); background: var(--color-surface); backdrop-filter: var(--glass); box-shadow: var(--shadow-panel); }
   .map-tools { bottom: var(--space-md); left: calc(var(--panel-w) + var(--space-lg)); }
-  .map-layers { position: absolute; z-index: 2; right: var(--space-sm); bottom: 168px; display: flex; transition: right var(--dur-long) var(--ease-out); }
+  .map-layers { position: absolute; z-index: 2; right: var(--space-sm); bottom: 166px; display: flex; transition: right var(--dur-long) var(--ease-out); }
   .map-layers__menu { top: auto; bottom: 0; }
   .stage[data-card] .map-layers { right: calc(var(--card-w) + var(--space-md)); }
   .card-panel { top: 72px; right: var(--space-sm); bottom: var(--space-sm); width: var(--card-w); border-radius: var(--radius-card); }
@@ -559,3 +559,20 @@ ul.chips { list-style: none; margin: 0; padding: 0; }
 
 /* Narrow desktops: with a listing open there's no room for the style pill; the layers button still has it. */
 @media (min-width: 60rem) and (max-width: 75rem) { .stage[data-card] .map-tools { display: none; } }
+
+/* ------------------------------------------------------------ compass and 2D/3D */
+.compass svg { overflow: visible; }
+.compass__needle { transform-origin: 16px 16px; transition: transform 80ms linear; }
+.compass__n-tip { fill: var(--color-mark); stroke: var(--color-mark-ink); stroke-width: 1; stroke-linejoin: round; }
+.compass__s-tip { fill: var(--color-paper-3); stroke: var(--color-muted); stroke-width: 1; stroke-linejoin: round; }
+.compass__n { fill: var(--color-mark-ink); font: 700 7.5px/1 var(--font-body); }
+/* When the map is turned, ring the compass in yellow so it's clear a tap will straighten it. */
+.compass[data-turned] { box-shadow: var(--shadow-panel), inset 0 0 0 2px var(--color-mark); }
+.view-btn { font-weight: 700; font-size: var(--text-sm); letter-spacing: 0.01em; }
+@media (min-width: 60rem) { .view-btn { display: none; } }
+/* Desktop: a label slides out beside each round map button on hover or keyboard focus. */
+@media (hover: hover) and (min-width: 60rem) {
+  .map-layers__btn[data-tip] { position: relative; }
+  .map-layers__btn[data-tip]::after { content: attr(data-tip); position: absolute; right: calc(100% + 8px); top: 50%; translate: 4px -50%; padding: 4px 10px; border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--dur-short) var(--ease-out), translate var(--dur-short) var(--ease-out); }
+  .map-layers__btn[data-tip]:hover::after, .map-layers__btn[data-tip]:focus-visible::after { opacity: 1; translate: 0 -50%; }
+}
