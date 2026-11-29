@@ -13,6 +13,7 @@ import { firstVisit, Guide } from '../components/Guide'
 import { Presets } from '../components/Presets'
 import { downloadCsv, toCsv } from '../lib/csv'
 import { byScore } from '../lib/score'
+import { SORT_LABEL } from '../lib/sorts'
 import { PEEK_PX, halfPx, useSheetDrag, type Snap } from '../components/Sheet'
 import { areaBySlug } from '../lib/areas'
 import { getListing, isLive, mapPoints, PAGE, searchListings } from '../lib/data'
@@ -294,9 +295,13 @@ export function SearchPage() {
             <label className="sort">
               Sort by
               <select className="select" value={sortBy} onChange={(e) => update({ ...filters, sort: e.target.value as Sort })}>
-                <option value="best">Best match</option>
-                <option value="new">Newest first</option>
-                <option value="cheap">Lowest rent first</option>
+                {(Object.keys(SORT_LABEL) as Sort[])
+                  .filter((k) => k !== 'near')
+                  .map((k) => (
+                    <option key={k} value={k}>
+                      {SORT_LABEL[k]}
+                    </option>
+                  ))}
                 <option value="near" disabled={!origin}>
                   {origin ? `Closest to ${origin.label}` : isWide ? 'Closest to your place (set it above)' : 'Closest to your place (set it in filters)'}
                 </option>

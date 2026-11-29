@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { buildingListings } from '../lib/data'
+import { perSqft } from '../lib/sorts'
 import { KINDS, rupees, type Kind, type Listing } from '../lib/types'
 
 type Row = { kind: Kind; n: number; low: number; mid: number; high: number; perSqft: number | null; here: boolean }
@@ -11,7 +12,7 @@ export function buildingTable(rows: Listing[], current: Listing): Row[] {
   return KINDS.filter((k) => by.has(k.id)).map((k) => {
     const list = by.get(k.id)!
     const rents = list.map((l) => l.rent).sort((a, b) => a - b)
-    const per = list.filter((l) => l.size_sqft && l.size_sqft >= 100).map((l) => l.rent / l.size_sqft!).sort((a, b) => a - b)
+    const per = list.map(perSqft).filter((v): v is number => v != null).sort((a, b) => a - b)
     return {
       kind: k.id,
       n: list.length,

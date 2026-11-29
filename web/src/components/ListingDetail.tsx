@@ -14,6 +14,7 @@ import { SaveButton } from './SaveButton'
 import { ReviewLinks } from './ReviewLinks'
 import { ScoreCard } from './ScoreCard'
 import { BuildingRents } from './BuildingRents'
+import { perSqft } from '../lib/sorts'
 
 type Group = { title: string; rows: [string, string][] }
 
@@ -110,9 +111,7 @@ export function ListingDetail({
           {l.rent_max && l.rent_max > l.rent ? <span> to {rupees(l.rent_max)}</span> : null}
           <small> a month</small>
         </p>
-        {l.size_sqft && l.size_sqft >= 100 && l.kind !== 'pg' && l.kind !== 'shared' ? (
-          <p className="small muted detail__persqft">{rupees(Math.round(l.rent / l.size_sqft))} per sq ft a month</p>
-        ) : null}
+        {perSqft(l) != null && <p className="small muted detail__persqft">{rupees(Math.round(perSqft(l)!))} per sq ft a month</p>}
         {price && (
           <p className={`price-check tone--${price.tone}`}>
             <strong>{price.short}.</strong> {price.long}

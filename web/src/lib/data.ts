@@ -1,7 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { matches, MAX_AGE_DAYS, NEAR, type Filters } from './filters'
-import { metres } from './places'
-import { byScore } from './score'
+import { SERVER_SORTS, sortRows } from './sorts'
 import type { Kind, Listing } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -23,7 +22,7 @@ let sample: Promise<Listing[]> | null = null
 function loadSample(): Promise<Listing[]> {
   sample ??= fetch('/sample-listings.json')
     .then((r) => (r.ok ? r.json() : []))
-    .then((rows: Listing[]) => rows.map((r, i) => ({ ...r, id: r.id ?? `sample-${i}` })).filter((r) => r.rent <= (RENT_CAP[r.kind] ?? 5_000_000)))
+    .then((rows: Listing[]) => rows.map((r, i) => ({ ...r, id: r.id ?? `sample-${i}` })).filter((r) => r.rent >= 500 && r.rent <= (RENT_CAP[r.kind] ?? 5_000_000)))
   return sample
 }
 
@@ -34,22 +33,15 @@ export interface SearchResult {
 
 type Origin = { lat: number; lng: number } | null
 
-const far = (o: NonNullable<Origin>, l: Pick<Listing, 'lat' | 'lng'>) => (l.lat == null || l.lng == null ? Infinity : metres(o.lat, o.lng, l.lat, l.lng))
 
 export async function searchListings(f: Filters, page = 0, origin: Origin = null): Promise<SearchResult> {
-  const near = f.sort === 'near' && origin
   if (!supabase) {
-    let all = (await loadSample()).filter((l) => matches(l, f))
-    if (near) all.sort((a, b) => far(origin, a) - far(origin, b))
-    else if (f.sort === 'cheap') all.sort((a, b) => a.rent - b.rent)
-    else if (f.sort === 'best') all = byScore(all, await rentStatsMap())
-    else all.sort((a, b) => (b.posted_at ?? '').localeCompare(a.posted_at ?? ''))
+    const all = sortRows((await loadSample()).filter((l) => matches(l, f)), f.sort, await rentStatsMap(), origin)
     return { rows: all.slice(0, (page + 1) * PAGE), total: all.length }
   }
-  if (near || f.sort === 'best') {
-    // Rank every matching pin (by distance or by score), then fetch the full rows for this page.
-    const all = await mapPoints(f)
-    const pts = near ? all.sort((a, b) => far(origin, a) - far(origin, b)) : byScore(all, await rentStatsMap())
+  if (!SERVER_SORTS.includes(f.sort)) {
+    // Rank every matching listing here (score, value, distance...), then fetch the full rows for this page.
+    const pts = sortRows(await mapPoints(f), f.sort, await rentStatsMap(), origin)
     const ids = pts.slice(0, (page + 1) * PAGE).map((p) => p.id!)
     if (ids.length === 0) return { rows: [], total: 0 }
     // Ids go in the address, so ask in batches: a long list makes the request too long.
@@ -81,8 +73,13 @@ export async function searchListings(f: Filters, page = 0, origin: Origin = null
   if (f.days) q = q.gte('posted_at', new Date(Date.now() - f.days * 86_400_000).toISOString())
   for (const k of f.near) q = q.lte(`${k}_m`, NEAR[k])
   if (f.has.length) q = q.filter('details->has', 'cs', JSON.stringify(f.has))
-  const { data, count, error } = await (f.sort === 'cheap' ? q.order('rent', { ascending: true }) : q.order('posted_at', { ascending: false, nullsFirst: false }))
-    .range(0, (page + 1) * PAGE - 1)
+  const ordered =
+    f.sort === 'cheap' ? q.order('rent', { ascending: true })
+    : f.sort === 'pricey' ? q.order('rent', { ascending: false })
+    : f.sort === 'big' ? q.order('size_sqft', { ascending: false, nullsFirst: false })
+    : f.sort === 'metro' ? q.order('metro_m', { ascending: true, nullsFirst: false })
+    : q.order('posted_at', { ascending: false, nullsFirst: false })
+  const { data, count, error } = await ordered.range(0, (page + 1) * PAGE - 1)
   if (error) throw error
   return { rows: (data ?? []) as Listing[], total: count ?? data?.length ?? 0 }
 }

@@ -17,8 +17,8 @@ export interface Filters {
   sort: Sort
 }
 
-export type Sort = 'best' | 'new' | 'cheap' | 'near'
-const SORTS: Sort[] = ['best', 'new', 'cheap', 'near']
+export type Sort = 'best' | 'new' | 'cheap' | 'pricey' | 'value' | 'persqft' | 'big' | 'metro' | 'near'
+const SORTS: Sort[] = ['best', 'new', 'cheap', 'pricey', 'value', 'persqft', 'big', 'metro', 'near']
 
 /** "Near" filters and how close counts as near. */
 export const NEAR = { metro: 1000, rail: 1000, hospital: 2000 } as const
