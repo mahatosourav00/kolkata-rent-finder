@@ -15,7 +15,6 @@ export function facts(l: Listing): string[] {
   if (l.size_sqft) out.push(`${l.size_sqft} sq ft`)
   if (l.poster_kind === 'owner') out.push('Owner')
   if (l.poster_kind === 'agent') out.push('Broker')
-  if (l.posted_at) out.push(`Posted ${daysAgo(l.posted_at)}`)
   return out
 }
 
@@ -52,7 +51,7 @@ export function ListingRows({
         const thumb = thumbFor(l)
         const noBroker = l.details?.terms?.includes('No brokerage')
         return (
-          <li className={thumb ? 'row row--thumb' : 'row'} key={l.id}>
+          <li className="row" key={l.id}>
             <Link
               to={`/l/${l.id}`}
               className="row__main"
@@ -70,46 +69,33 @@ export function ListingRows({
               onFocus={onFocus && (() => onFocus(l))}
               onBlur={onFocus && (() => onFocus(null))}
             >
-              {thumb && (
-                <img
-                  className="row__thumb"
-                  src={thumb}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  onError={(e) => (e.currentTarget.hidden = true)}
-                />
-              )}
-              <span className="row__top">
-                <span className="row__rent">
-                  {rupees(l.rent)}
-                  {l.rent_max ? <small> to {rupees(l.rent_max)}</small> : null}
-                  <small> /month</small>
-                </span>
-                <span className="badge">{SOURCE_LABEL[l.source]}</span>
+              <span className="row__thumb" aria-hidden="true">
+                {thumb && (
+                  <img src={thumb} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.hidden = true)} />
+                )}
+              </span>
+              <span className="row__rent">
+                {rupees(l.rent)}
+                {l.rent_max && l.rent_max > l.rent ? <small> to {rupees(l.rent_max)}</small> : null}
+                <small> /month</small>
               </span>
               <span className="row__title">
                 {kindLabel(l.kind)} in {placeLine(l)}
               </span>
-              <ul className="facts">
-                {facts(l).map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
-              </ul>
-              {(price || away != null || more > 0 || noBroker) && (
+              {facts(l).length > 0 && <span className="row__facts">{facts(l).join(', ')}</span>}
+              {(price || noBroker) && (
                 <span className="row__extra">
                   {noBroker && <span className="tone tone--below">No brokerage</span>}
                   {price && price.tone !== 'typical' && <span className={`tone tone--${price.tone}`}>{price.short}</span>}
                   {price && price.tone === 'typical' && <span className="tone">{price.short}</span>}
-                  {away != null && origin && (
-                    <span className="row__away">
-                      {km(away)} from {origin.label}
-                    </span>
-                  )}
-                  {more > 0 && <span className="row__away">{more === 1 ? 'Posted twice' : `Posted ${more + 1} times`}</span>}
                 </span>
               )}
+              <span className="row__meta">
+                {SOURCE_LABEL[l.source]}
+                {l.posted_at ? `, posted ${daysAgo(l.posted_at)}` : ''}
+                {away != null && origin ? `, ${km(away)} from ${origin.label}` : ''}
+                {more > 0 ? (more === 1 ? ', posted twice' : `, posted ${more + 1} times`) : ''}
+              </span>
             </Link>
             <span className="row__save">
               <SaveButton l={l} />

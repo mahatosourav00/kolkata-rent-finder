@@ -157,11 +157,14 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
   pick.current = onSelect
   const [threeD, setThreeD] = useState(() => readPref('krf-map-3d', true))
   const [sat, setSat] = useState(() => readPref('krf-map-sat', false))
+  const [layers, setLayers] = useState(false)
   const look = useRef<Look>({ threeD, sat })
   look.current = { threeD, sat }
   const fills = useRef<string[]>([])
   const styleTheme = useRef(theme)
   const firstPadding = useRef(padding)
+  const pad = useRef(padding)
+  pad.current = padding
 
   const drawFocus = () => {
     const m = map.current
@@ -197,8 +200,10 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
       attributionControl: { compact: true },
     })
     m.setPadding(firstPadding.current)
-    m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
-    m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), 'bottom-right')
+    // Phones pinch to zoom and twist to turn, so they get only the find-me button, up by the thumb.
+    const phone = !matchMedia('(min-width: 60rem)').matches
+    if (!phone) m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
+    m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), phone ? 'top-right' : 'bottom-right')
 
     // Runs on the first load and again after every light/dark style swap, which wipes our layers.
     const setup = () => {
@@ -263,20 +268,20 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
         paint: { 'text-color': ink, 'text-halo-color': paper, 'text-halo-width': 1.5 },
       })
 
-      m.addSource('listings', { type: 'geojson', data: toGeoJSON(latest.current.points), cluster: true, clusterRadius: 52, clusterMaxZoom: 15 })
+      // Wider merging and smaller dots with a thin paper ring: the map reads as a few clear groups, not a carpet.
+      m.addSource('listings', { type: 'geojson', data: toGeoJSON(latest.current.points), cluster: true, clusterRadius: 64, clusterMaxZoom: 15 })
       m.addLayer({
         id: 'clusters', type: 'circle', source: 'listings', filter: ['has', 'point_count'],
         paint: {
           'circle-color': mark,
-          'circle-radius': ['step', ['get', 'point_count'], 15, 10, 19, 50, 24, 200, 30],
-          'circle-stroke-width': ['step', ['get', 'point_count'], 5, 10, 7, 50, 9],
-          'circle-stroke-color': mark,
-          'circle-stroke-opacity': 0.3,
+          'circle-radius': ['step', ['get', 'point_count'], 13, 10, 15, 50, 18, 200, 21],
+          'circle-stroke-width': 2,
+          'circle-stroke-color': surface,
         },
       })
       m.addLayer({
         id: 'cluster-count', type: 'symbol', source: 'listings', filter: ['has', 'point_count'],
-        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 13, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
+        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
         paint: { 'text-color': markInk },
       })
       m.addLayer({
@@ -412,7 +417,9 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
   useEffect(() => {
     const m = map.current
     if (!m || selLng == null || selLat == null) return
-    const go = { center: [selLng, selLat] as [number, number], zoom: Math.max(m.getZoom(), 15.2) }
+    // Carry the new padding along: on phones the listing sheet rises at the same moment, and
+    // the pin must land in the strip of map left above it, not behind it.
+    const go = { center: [selLng, selLat] as [number, number], zoom: Math.max(m.getZoom(), 15.2), padding: pad.current }
     if (still()) m.jumpTo(go)
     else m.flyTo({ ...go, duration: 900 })
   }, [selLng, selLat])
@@ -447,6 +454,26 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
         <button type="button" aria-pressed={threeD} onClick={toggle3D}>
           3D
         </button>
+      </div>
+      {/* Phones: one layers button instead of the two-button switch. */}
+      <div className="map-layers">
+        <button type="button" className="map-layers__btn" aria-expanded={layers} aria-label="Map layers" onClick={() => setLayers((v) => !v)}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">
+            <path d="m12 3 9.5 5L12 13 2.5 8 12 3Zm0 1.7L5.7 8 12 11.3 18.3 8 12 4.7ZM4.1 11.6l7.9 4.2 7.9-4.2 1.6.8L12 17.5l-9.5-5.1 1.6-.8Zm0 4 7.9 4.2 7.9-4.2 1.6.8L12 21.5l-9.5-5.1 1.6-.8Z" />
+          </svg>
+        </button>
+        {layers && (
+          <div className="map-layers__menu" role="group" aria-label="Map style">
+            <label className="switch">
+              <input type="checkbox" checked={sat} onChange={toggleSat} />
+              <span>Satellite photos</span>
+            </label>
+            <label className="switch">
+              <input type="checkbox" checked={threeD} onChange={toggle3D} />
+              <span>3D buildings</span>
+            </label>
+          </div>
+        )}
       </div>
     </div>
   )

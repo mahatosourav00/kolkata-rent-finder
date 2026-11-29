@@ -181,9 +181,24 @@ def facilities(details: dict) -> list[str]:
     return has
 
 
+# The most a month's rent can sensibly be for each type in and around Kolkata. Anything
+# higher is a sale price or a typo (portals mix "₹26 lakh" sale ads into rent results).
+# Generous on purpose: Alipore and Ballygunge do have ₹2 lakh flats.
+RENT_CAP = {
+    "rk": 40_000,
+    "1bhk": 100_000,
+    "2bhk": 200_000,
+    "3bhk": 300_000,
+    "4bhk": 800_000,
+    "house": 800_000,
+    "pg": 50_000,
+    "shared": 50_000,
+}
+
+
 def sane(listing: Listing) -> bool:
-    """Rents outside the database's range are typos or sale prices (₹1 crore and up); skip them."""
-    return 500 <= listing.rent <= 5_000_000
+    """Skip rents that can't be real: below ₹500, or above the cap for the type."""
+    return 500 <= listing.rent <= RENT_CAP.get(listing.kind, 5_000_000)
 
 
 def finish(listing: Listing) -> Listing:

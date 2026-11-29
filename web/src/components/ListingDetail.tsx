@@ -13,30 +13,39 @@ import { PhotoGallery } from './PhotoGallery'
 import { SaveButton } from './SaveButton'
 import { ReviewLinks } from './ReviewLinks'
 
-function details(l: Listing): [string, string][] {
-  const out: [string, string][] = []
+type Group = { title: string; rows: [string, string][] }
+
+/** What the listing says, in three short lists instead of a wall of equal tiles. */
+function details(l: Listing): Group[] {
   const d = l.details ?? {}
-  if (l.size_sqft) out.push(['Size', `${l.size_sqft} sq ft${d.carpet_sqft && d.carpet_sqft < l.size_sqft ? `, carpet ${d.carpet_sqft}` : ''}`])
-  if (d.floor) out.push(['Floor', d.floor])
-  if (d.bathrooms) out.push(['Bathrooms', String(d.bathrooms)])
-  if (d.balconies) out.push(['Balconies', String(d.balconies)])
-  if (l.furnishing) out.push(['Furniture', { full: 'Furnished', semi: 'Semi-furnished', unfurnished: 'Unfurnished' }[l.furnishing]])
-  if (l.gender && l.gender !== 'any') out.push(['For', l.gender === 'female' ? 'Women' : 'Men'])
-  else if (l.tenant_pref && l.tenant_pref !== 'any') out.push(['For', l.tenant_pref === 'family' ? 'Families' : 'Bachelors'])
-  if (l.food_included != null) out.push(['Food', l.food_included ? 'Included' : 'Not included'])
-  if (l.available_from) out.push(['Available', new Date(l.available_from).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })])
-  if (l.poster_kind) out.push(['Posted by', ({ owner: 'Owner', tenant: 'Tenant', agent: 'Broker' } as Record<string, string>)[l.poster_kind] ?? 'Company'])
-  if (d.available) out.push(['Move in', d.available])
-  if (d.parking) out.push(['Parking', d.parking])
-  if (d.facing) out.push(['Facing', d.facing])
-  if (d.overlooking) out.push(['Overlooks', d.overlooking])
-  if (d.flooring) out.push(['Flooring', d.flooring.replace(/,/g, ', ')])
-  if (d.age) out.push(['Building age', d.age])
-  if (d.power) out.push(['Power', d.power.replace('Powercut', 'power cuts')])
-  if (d.water) out.push(['Water', d.water])
-  if (d.society) out.push(['Building or society', d.society])
-  if (l.posted_at) out.push(['Posted', daysAgo(l.posted_at)])
-  return out
+  const place: [string, string][] = []
+  const terms: [string, string][] = []
+  const supply: [string, string][] = []
+  if (l.size_sqft) place.push(['Size', `${l.size_sqft} sq ft${d.carpet_sqft && d.carpet_sqft < l.size_sqft ? `, carpet ${d.carpet_sqft}` : ''}`])
+  if (l.furnishing) place.push(['Furniture', { full: 'Furnished', semi: 'Semi-furnished', unfurnished: 'Unfurnished' }[l.furnishing]])
+  if (d.floor) place.push(['Floor', d.floor])
+  if (d.bathrooms) place.push(['Bathrooms', String(d.bathrooms)])
+  if (d.balconies) place.push(['Balconies', String(d.balconies)])
+  if (d.parking) place.push(['Parking', d.parking])
+  if (d.facing) place.push(['Facing', d.facing])
+  if (d.overlooking) place.push(['Overlooks', d.overlooking])
+  if (d.flooring) place.push(['Flooring', d.flooring.replace(/,/g, ', ')])
+  if (d.age) place.push(['Building age', d.age])
+  if (d.society) place.push(['Building', d.society])
+  if (l.gender && l.gender !== 'any') terms.push(['For', l.gender === 'female' ? 'Women' : 'Men'])
+  else if (l.tenant_pref && l.tenant_pref !== 'any') terms.push(['For', l.tenant_pref === 'family' ? 'Families' : 'Bachelors'])
+  if (l.food_included != null) terms.push(['Food', l.food_included ? 'Included' : 'Not included'])
+  if (l.available_from) terms.push(['Available', new Date(l.available_from).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })])
+  if (d.available) terms.push(['Move in', d.available])
+  if (l.poster_kind) terms.push(['Posted by', ({ owner: 'Owner', tenant: 'Tenant', agent: 'Broker' } as Record<string, string>)[l.poster_kind] ?? 'Company'])
+  if (l.posted_at) terms.push(['Posted', daysAgo(l.posted_at)])
+  if (d.power) supply.push(['Power', d.power.replace('Powercut', 'power cuts')])
+  if (d.water) supply.push(['Water', d.water])
+  return [
+    { title: 'The place', rows: place },
+    { title: 'Who and when', rows: terms },
+    { title: 'Water and power', rows: supply },
+  ].filter((g) => g.rows.length > 0)
 }
 
 export function ListingDetail({
@@ -84,6 +93,8 @@ export function ListingDetail({
 
   return (
     <article className="detail">
+      {gallery && <PhotoGallery gallery={gallery} title={`${kindLabel(l.kind)} in ${placeLine(l)}`} sourceUrl={fromPortal ? l.source_url : null} />}
+
       <div className="detail__head">
         <span className="detail__src">
           <span className="badge">{SOURCE_LABEL[l.source]}</span>
@@ -104,18 +115,19 @@ export function ListingDetail({
         )}
       </div>
 
-      {gallery && <PhotoGallery gallery={gallery} title={`${kindLabel(l.kind)} in ${placeLine(l)}`} sourceUrl={fromPortal ? l.source_url : null} />}
-
-      {details(l).length > 0 && (
-        <dl className="facts-grid">
-          {details(l).map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {details(l).map((g) => (
+        <div className="group" key={g.title}>
+          <h3 className="detail__sub">{g.title}</h3>
+          <dl className="spec">
+            {g.rows.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
       {l.notes && <p className="note">{l.notes}</p>}
 
       {terms.length > 0 && (
@@ -153,22 +165,9 @@ export function ListingDetail({
         </div>
       )}
 
-      <div className="actions">
-        {external && (
-          <a className="btn btn--primary" href={external} target="_blank" rel="noopener noreferrer">
-            {fromPortal ? `Open on ${SOURCE_LABEL[l.source]}` : 'Open the original post'}
-          </a>
-        )}
-        {l.id && <SaveButton l={l} label />}
-        {l.id && (
-          <button type="button" className="btn btn--secondary" onClick={share}>
-            {shared ? 'Link copied' : 'Share'}
-          </button>
-        )}
-      </div>
       {fromPortal && external && (
         <p className="small muted">
-          Everything {SOURCE_LABEL[l.source]} shows publicly is above. To call or message the poster, {SOURCE_LABEL[l.source]} asks you to sign in on their site.
+          To call or message the poster, open it on {SOURCE_LABEL[l.source]}. They ask you to sign in there.
         </p>
       )}
 
@@ -222,6 +221,23 @@ export function ListingDetail({
         Never pay a token or advance before seeing the place in person. If this listing looks fake, report it on {SOURCE_LABEL[l.source]} itself.{' '}
         <Link to="/safety">How to spot a rental scam</Link>
       </p>
+
+      {/* Always in reach: what you came to do with a listing. */}
+      <div className="detail__bar">
+        {external && (
+          <a className="btn btn--primary detail__go" href={external} target="_blank" rel="noopener noreferrer">
+            {fromPortal ? `Open on ${SOURCE_LABEL[l.source]}` : 'Open the original post'}
+          </a>
+        )}
+        {l.id && <SaveButton l={l} />}
+        {l.id && (
+          <button type="button" className="icon-btn" onClick={share} aria-label={shared ? 'Link copied' : 'Share this listing'} title={shared ? 'Link copied' : 'Share'}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+              <path d={shared ? 'm9.5 16.2-4.2-4.2-1.1 1.1 5.3 5.3L20.8 7.1l-1.1-1.1-10.2 10.2Z' : 'M12 3.4 16.6 8l-1.1 1.1-2.7-2.7V15h-1.6V6.4L8.5 9.1 7.4 8 12 3.4ZM5 13h1.5v5.5h11V13H19v7H5v-7Z'} />
+            </svg>
+          </button>
+        )}
+      </div>
     </article>
   )
 }

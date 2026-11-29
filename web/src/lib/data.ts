@@ -15,11 +15,14 @@ const COLUMNS =
 
 export const PAGE = 60
 
+/** Highest believable monthly rent per type; above it is a sale price. Same as RENT_CAP in collector/krf/normalize.py. */
+const RENT_CAP: Partial<Record<Kind, number>> = { rk: 40_000, '1bhk': 100_000, '2bhk': 200_000, '3bhk': 300_000, '4bhk': 800_000, pg: 50_000, shared: 50_000 }
+
 let sample: Promise<Listing[]> | null = null
 function loadSample(): Promise<Listing[]> {
   sample ??= fetch('/sample-listings.json')
     .then((r) => (r.ok ? r.json() : []))
-    .then((rows: Listing[]) => rows.map((r, i) => ({ ...r, id: r.id ?? `sample-${i}` })))
+    .then((rows: Listing[]) => rows.map((r, i) => ({ ...r, id: r.id ?? `sample-${i}` })).filter((r) => r.rent <= (RENT_CAP[r.kind] ?? 5_000_000)))
   return sample
 }
 

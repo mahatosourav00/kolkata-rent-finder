@@ -1,4 +1,4 @@
-import { AREAS, ZONES } from '../lib/areas'
+import { AreaSearch } from './AreaSearch'
 import { FACILITIES } from '../lib/facilities'
 import { BUDGET_STEPS, countExtra, type Filters, type Near } from '../lib/filters'
 import { KINDS, rupees, type Kind, type Source } from '../lib/types'
@@ -31,7 +31,7 @@ function Choices<T extends string | number | null>({
 
 export const EMPTY: Filters = { kind: null, min: null, max: null, area: null, gender: null, furnishing: null, days: null, source: null, ownerOnly: false, near: [], has: [], sort: 'new' }
 
-export function Finder({ filters, onChange }: { filters: Filters; onChange: (f: Filters) => void }) {
+export function Finder({ filters, onChange, focusArea = false }: { filters: Filters; onChange: (f: Filters) => void; focusArea?: boolean }) {
   const maxStep = filters.max ? Math.max(0, BUDGET_STEPS.findIndex((b) => b >= filters.max!)) : BUDGET_STEPS.length
   // The "from" slider: 0 is no minimum, i is BUDGET_STEPS[i - 1].
   const minStep = filters.min ? Math.max(1, BUDGET_STEPS.findIndex((b) => b >= filters.min!) + 1) : 0
@@ -75,21 +75,7 @@ export function Finder({ filters, onChange }: { filters: Filters; onChange: (f: 
         </div>
       </fieldset>
 
-      <label className="label">
-        Area
-        <select className="select" value={filters.area ?? ''} onChange={(e) => onChange({ ...filters, area: e.target.value || null })}>
-          <option value="">All of Kolkata and around</option>
-          {ZONES.map((z) => (
-            <optgroup key={z.id} label={z.label}>
-              {AREAS.filter((a) => a.zone === z.id).map((a) => (
-                <option key={a.slug} value={a.slug}>
-                  {a.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
+      <AreaSearch value={filters.area} onChange={(area) => onChange({ ...filters, area })} autoFocus={focusArea} />
 
       <div className="group">
         <div className="range-head">

@@ -264,3 +264,7 @@ def test_junk_pins_and_rents_are_cleaned():
                        locality="Behala", lat=0.0, lng=0.0, rent_max=15000))
     assert x.lat is not None and 21 <= x.lat <= 24 and x.loc_approx and x.rent_max is None
     assert not sane(Listing(source="magicbricks", source_id="8", source_url="u", kind="1bhk", rent=10_000_000, title="t"))
+    # A ₹26 lakh "2 BHK rent" is a sale price; ₹60,000 for a 2 BHK is real.
+    assert not sane(Listing(source="magicbricks", source_id="7", source_url="u", kind="2bhk", rent=2_600_000, title="t"))
+    assert sane(Listing(source="magicbricks", source_id="6", source_url="u", kind="2bhk", rent=60_000, title="t"))
+    assert not sane(Listing(source="magicbricks", source_id="5", source_url="u", kind="1bhk", rent=300_000, title="t"))

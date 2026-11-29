@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { placeLine } from '../components/ListingRows'
 import { MyPlacePicker } from '../components/MyPlacePicker'
 import { SaveButton } from '../components/SaveButton'
+import { thumbFor } from '../lib/portalPhotos'
 import { moveInCost } from '../lib/costs'
 import { priceCheck, useRentStats } from '../lib/insights'
 import { fromMyPlace, km, useMyPlace } from '../lib/myplace'
@@ -46,7 +47,7 @@ export function SavedPage() {
     <div className="container page">
       <div>
         <h1>My list</h1>
-        <p className="lead muted">Places you saved. Kept on this phone only. Tick up to three to compare them side by side.</p>
+        <p className="lead muted">Places you saved, kept on this phone only. Pick two or three to compare side by side.</p>
       </div>
 
       {saved.length === 0 ? (
@@ -64,11 +65,10 @@ export function SavedPage() {
               const on = picked.includes(l.id!)
               return (
                 <li key={l.id} className={on ? 'saved__item saved__item--on' : 'saved__item'}>
-                  <label className="saved__pick">
-                    <input type="checkbox" checked={on} disabled={!on && picked.length >= MAX_COMPARE} onChange={() => toggle(l.id!)} />
-                    <span className="visually-hidden">Compare this one</span>
-                  </label>
                   <Link className="saved__main" to={`/?id=${l.id}${l.area_slug ? `&area=${l.area_slug}` : ''}`}>
+                    <span className="row__thumb" aria-hidden="true">
+                      {thumbFor(l) && <img src={thumbFor(l)!} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.hidden = true)} />}
+                    </span>
                     <span className="row__rent">
                       {rupees(l.rent)}
                       <small> /month</small>
@@ -76,21 +76,34 @@ export function SavedPage() {
                     <span className="row__title">
                       {kindLabel(l.kind)} in {placeLine(l)}
                     </span>
-                    <span className="small muted">{SOURCE_LABEL[l.source]}</span>
+                    <span className="row__meta">{SOURCE_LABEL[l.source]}</span>
                   </Link>
-                  <SaveButton l={l} />
+                  <div className="saved__tools">
+                    <SaveButton l={l} />
+                    <button type="button" className="chip-btn chip-btn--sm" aria-pressed={on} disabled={!on && picked.length >= MAX_COMPARE} onClick={() => toggle(l.id!)}>
+                      {on ? 'Comparing' : 'Compare'}
+                    </button>
+                  </div>
                 </li>
               )
             })}
           </ul>
           <p className="small muted">
-            {picked.length < 2 ? 'Tick two or three to compare.' : `Comparing ${picked.length}.`}{' '}
+            {picked.length < 2 ? 'Pick two or three to compare.' : `Comparing ${picked.length}.`}{' '}
             <button type="button" className="link-btn" onClick={() => confirm('Remove all saved places from this phone?') && saved.forEach((l) => removeSaved(l.id!))}>
               Clear my list
             </button>
           </p>
           <MyPlacePicker />
         </>
+      )}
+
+      {chosen.length >= 2 && (
+        <div className="compare-bar">
+          <a className="btn btn--primary btn--block" href="#compare-title">
+            See {chosen.length} side by side
+          </a>
+        </div>
       )}
 
       {chosen.length >= 2 && (

@@ -56,30 +56,22 @@ export function AreaPage() {
           {error && <p className="form__error">Rents didn’t load. Try again in a minute.</p>}
           {stats && rows.length === 0 && <p className="muted">No current listings here yet. The sites below may have some.</p>}
           {rows.length > 0 && (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Type</th>
-                    <th scope="col" className="num">Most pay between</th>
-                    <th scope="col" className="num">Middle</th>
-                    <th scope="col" className="num">Listings</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map(({ k, s }) => (
-                    <tr key={k.id}>
-                      <td>
-                        <Link to={`/?area=${area.slug}&kind=${k.id}`}>{k.label}</Link>
-                      </td>
-                      <td className="num">{s!.listings >= 4 ? `${rupees(s!.p25)} to ${rupees(s!.p75)}` : '–'}</td>
-                      <td className="num">{rupees(s!.median)}</td>
-                      <td className="num">{s!.listings}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="type-rents">
+              {rows.map(({ k, s }) => (
+                <li key={k.id}>
+                  <Link className="type-rent" to={`/?area=${area.slug}&kind=${k.id}&view=list`}>
+                    <span className="type-rent__kind">{k.label}</span>
+                    <span className="type-rent__mid">{rupees(s!.median)}</span>
+                    <span className="type-rent__range">
+                      {s!.listings >= 4 ? `Most pay ${rupees(s!.p25)} to ${rupees(s!.p75)}` : 'Too few to give a range'}
+                    </span>
+                    <span className="type-rent__n">
+                      {s!.listings === 1 ? '1 listing' : `${s!.listings} listings`}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
         <section aria-labelledby="trend">
