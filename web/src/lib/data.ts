@@ -52,10 +52,16 @@ export async function searchListings(f: Filters, page = 0, origin: Origin = null
     const pts = near ? all.sort((a, b) => far(origin, a) - far(origin, b)) : byScore(all, await rentStatsMap())
     const ids = pts.slice(0, (page + 1) * PAGE).map((p) => p.id!)
     if (ids.length === 0) return { rows: [], total: 0 }
-    const { data, error } = await supabase.from('listings').select(COLUMNS).in('id', ids)
-    if (error) throw error
+    // Ids go in the address, so ask in batches: a long list makes the request too long.
+    const batches = []
+    for (let i = 0; i < ids.length; i += 100) batches.push(supabase.from('listings').select(COLUMNS).in('id', ids.slice(i, i + 100)))
+    const got: Listing[] = []
+    for (const { data, error } of await Promise.all(batches)) {
+      if (error) throw error
+      got.push(...((data ?? []) as Listing[]))
+    }
     const pos = new Map(ids.map((id, i) => [id, i]))
-    const rows = ((data ?? []) as Listing[]).sort((a, b) => pos.get(a.id!)! - pos.get(b.id!)!)
+    const rows = got.sort((a, b) => pos.get(a.id!)! - pos.get(b.id!)!)
     return { rows, total: pts.length }
   }
   let q = supabase
@@ -81,30 +87,51 @@ export async function searchListings(f: Filters, page = 0, origin: Origin = null
   return { rows: (data ?? []) as Listing[], total: count ?? data?.length ?? 0 }
 }
 
-/** Points for the map: everything matching, coordinates only, capped. */
+const POINT_COLUMNS = 'id,kind,rent,lat,lng,area_slug,title,source,source_url,posted_at,locality,metro_m,rail_m,hospital_m,poster_kind,size_sqft,furnishing,loc_approx'
+/** Supabase sends at most this many rows per request, whatever limit is asked for. */
+const SUPABASE_PAGE = 1000
+const MAX_POINTS = 15_000
+
+/**
+ * Every matching listing, with the few columns the map, the ranking and the CSV need.
+ * Fetched in pages of 1,000 at once, since one request never returns more than that.
+ * Listings without a pin are included (they still rank); the map skips them.
+ */
 export async function mapPoints(f: Filters): Promise<Listing[]> {
-  if (!supabase) return (await loadSample()).filter((l) => matches(l, f) && l.lat != null)
-  let q = supabase
-    .from('listings')
-    .select('id,kind,rent,lat,lng,area_slug,title,source,source_url,posted_at,locality,metro_m,rail_m,hospital_m,poster_kind,size_sqft,furnishing,loc_approx')
-    .eq('status', 'active')
-    .gt('expires_at', new Date().toISOString())
-    .or(`posted_at.is.null,posted_at.gte.${new Date(Date.now() - MAX_AGE_DAYS * 86_400_000).toISOString()}`)
-    .not('lat', 'is', null)
-  if (f.kind) q = q.eq('kind', f.kind)
-  if (f.min) q = q.gte('rent', f.min)
-  if (f.max) q = q.lte('rent', f.max)
-  if (f.area) q = q.eq('area_slug', f.area)
-  if (f.gender) q = q.or(`gender.is.null,gender.eq.any,gender.eq.${f.gender}`)
-  if (f.furnishing) q = q.eq('furnishing', f.furnishing)
-  if (f.ownerOnly) q = q.in('poster_kind', ['owner', 'tenant'])
-  if (f.source) q = q.eq('source', f.source)
-  if (f.days) q = q.gte('posted_at', new Date(Date.now() - f.days * 86_400_000).toISOString())
-  for (const k of f.near) q = q.lte(`${k}_m`, NEAR[k])
-  if (f.has.length) q = q.filter('details->has', 'cs', JSON.stringify(f.has))
-  const { data, error } = await q.limit(3000)
-  if (error) throw error
-  return (data ?? []) as Listing[]
+  if (!supabase) return (await loadSample()).filter((l) => matches(l, f))
+  const db = supabase
+  const query = (count: boolean) => {
+    let q = db
+      .from('listings')
+      .select(POINT_COLUMNS, count ? { count: 'exact' } : undefined)
+      .eq('status', 'active')
+      .gt('expires_at', new Date().toISOString())
+      .or(`posted_at.is.null,posted_at.gte.${new Date(Date.now() - MAX_AGE_DAYS * 86_400_000).toISOString()}`)
+    if (f.kind) q = q.eq('kind', f.kind)
+    if (f.min) q = q.gte('rent', f.min)
+    if (f.max) q = q.lte('rent', f.max)
+    if (f.area) q = q.eq('area_slug', f.area)
+    if (f.gender) q = q.or(`gender.is.null,gender.eq.any,gender.eq.${f.gender}`)
+    if (f.furnishing) q = q.eq('furnishing', f.furnishing)
+    if (f.ownerOnly) q = q.in('poster_kind', ['owner', 'tenant'])
+    if (f.source) q = q.eq('source', f.source)
+    if (f.days) q = q.gte('posted_at', new Date(Date.now() - f.days * 86_400_000).toISOString())
+    for (const k of f.near) q = q.lte(`${k}_m`, NEAR[k])
+    if (f.has.length) q = q.filter('details->has', 'cs', JSON.stringify(f.has))
+    // A fixed order, so the pages don't overlap or skip rows.
+    return q.order('id')
+  }
+  const first = await query(true).range(0, SUPABASE_PAGE - 1)
+  if (first.error) throw first.error
+  const rows = (first.data ?? []) as Listing[]
+  const total = Math.min(first.count ?? rows.length, MAX_POINTS)
+  const rest = []
+  for (let from = SUPABASE_PAGE; from < total; from += SUPABASE_PAGE) rest.push(query(false).range(from, Math.min(from + SUPABASE_PAGE, total) - 1))
+  for (const r of await Promise.all(rest)) {
+    if (r.error) throw r.error
+    rows.push(...((r.data ?? []) as Listing[]))
+  }
+  return rows
 }
 
 export async function getListing(id: string): Promise<Listing | null> {
