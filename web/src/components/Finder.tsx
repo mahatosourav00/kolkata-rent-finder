@@ -29,7 +29,7 @@ function Choices<T extends string | number | null>({
   )
 }
 
-export const EMPTY: Filters = { kind: null, min: null, max: null, area: null, gender: null, furnishing: null, days: null, source: null, ownerOnly: false, near: [], has: [], sort: 'new' }
+export const EMPTY: Filters = { kind: null, min: null, max: null, area: null, gender: null, furnishing: null, days: null, source: null, ownerOnly: false, near: [], has: [], sort: 'best' }
 
 export function Finder({ filters, onChange, focusArea = false }: { filters: Filters; onChange: (f: Filters) => void; focusArea?: boolean }) {
   const maxStep = filters.max ? Math.max(0, BUDGET_STEPS.findIndex((b) => b >= filters.max!)) : BUDGET_STEPS.length

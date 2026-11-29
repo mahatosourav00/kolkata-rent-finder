@@ -22,6 +22,11 @@ describe('price check', () => {
     expect(p.short).toBe('₹2,000 below typical')
     expect(priceCheck(L({ rent: 13000 }), stats)!.short).toBe('₹3,000 above typical')
   })
+  it('flags rents far from the middle as worth checking', () => {
+    expect(priceCheck(L({ rent: 30000 }), stats)?.tone).toBe('odd')
+    expect(priceCheck(L({ rent: 3000 }), stats)?.tone).toBe('odd')
+    expect(priceCheck(L({ rent: 29000 }), stats)?.tone).toBe('above')
+  })
   it('says nothing when too few listings to compare', () => {
     expect(priceCheck(L({ area_slug: 'joka' }), stats)).toBeNull()
   })

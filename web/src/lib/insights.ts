@@ -1,25 +1,15 @@
 /** Extra facts worked out from our own data: is the price fair, is this a repeat post. */
 import { useEffect, useState } from 'react'
 import { areaName } from './areas'
-import { rentStats, type RentStat } from './data'
+import { rentStatsMap, type RentStat } from './data'
+import { MIN_COMPARE, ODD_RATIO } from './score'
 import { kindLabel, rupees, type Listing } from './types'
-
-let stats: Promise<Map<string, RentStat>> | null = null
-function loadStats() {
-  stats ??= rentStats()
-    .then((all) => new Map(all.map((s) => [`${s.area_slug}|${s.kind}`, s])))
-    .catch(() => {
-      stats = null
-      return new Map<string, RentStat>()
-    })
-  return stats
-}
 
 export function useRentStats(): Map<string, RentStat> | null {
   const [m, setM] = useState<Map<string, RentStat> | null>(null)
   useEffect(() => {
     let live = true
-    loadStats().then((x) => live && setM(x))
+    rentStatsMap().then((x) => live && setM(x))
     return () => {
       live = false
     }
@@ -27,10 +17,10 @@ export function useRentStats(): Map<string, RentStat> | null {
   return m
 }
 
-export const MIN_COMPARE = 5 // fewer listings than this and "typical" means little
+export { MIN_COMPARE, ODD_RATIO }
 
 export interface PriceCheck {
-  tone: 'below' | 'typical' | 'above'
+  tone: 'below' | 'typical' | 'above' | 'odd'
   short: string
   long: string
 }
@@ -44,6 +34,12 @@ export function priceCheck(l: Listing, all: Map<string, RentStat> | null): Price
   const pct = diff / s.median
   const where = `${kindLabel(l.kind)} in ${areaName(l.area_slug) ?? 'this area'}`
   const basis = `The middle rent of ${s.listings} current ${where} listings is ${rupees(s.median)}; most are between ${rupees(s.p25)} and ${rupees(s.p75)}.`
+  if (l.rent >= s.median * ODD_RATIO || l.rent * ODD_RATIO <= s.median)
+    return {
+      tone: 'odd',
+      short: 'Check this price',
+      long: `${basis} This rent is far from that, so it may be a typo or a sale price. Confirm the rent with the poster before you go.`,
+    }
   if (Math.abs(pct) < 0.08) return { tone: 'typical', short: 'Typical price', long: `About the usual rent for a ${where}. ${basis}` }
   const amount = rupees(Math.round(Math.abs(diff) / 500) * 500 || Math.abs(diff))
   if (diff < 0) return { tone: 'below', short: `${amount} below typical`, long: `${basis} Ask why it’s cheaper: size, furnishing or condition can explain it.` }

@@ -12,6 +12,8 @@ import { MoveInCost } from './MoveInCost'
 import { PhotoGallery } from './PhotoGallery'
 import { SaveButton } from './SaveButton'
 import { ReviewLinks } from './ReviewLinks'
+import { ScoreCard } from './ScoreCard'
+import { BuildingRents } from './BuildingRents'
 
 type Group = { title: string; rows: [string, string][] }
 
@@ -108,12 +110,17 @@ export function ListingDetail({
           {l.rent_max && l.rent_max > l.rent ? <span> to {rupees(l.rent_max)}</span> : null}
           <small> a month</small>
         </p>
+        {l.size_sqft && l.size_sqft >= 100 && l.kind !== 'pg' && l.kind !== 'shared' ? (
+          <p className="small muted detail__persqft">{rupees(Math.round(l.rent / l.size_sqft))} per sq ft a month</p>
+        ) : null}
         {price && (
           <p className={`price-check tone--${price.tone}`}>
             <strong>{price.short}.</strong> {price.long}
           </p>
         )}
       </div>
+
+      <ScoreCard l={l} stats={stats} />
 
       {details(l).map((g) => (
         <div className="group" key={g.title}>
@@ -129,6 +136,7 @@ export function ListingDetail({
         </div>
       ))}
       {l.notes && <p className="note">{l.notes}</p>}
+      {l.details?.society && <BuildingRents society={l.details.society} current={l} />}
 
       {terms.length > 0 && (
         <div className="group">

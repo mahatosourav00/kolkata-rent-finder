@@ -17,7 +17,8 @@ export interface Filters {
   sort: Sort
 }
 
-export type Sort = 'new' | 'cheap' | 'near'
+export type Sort = 'best' | 'new' | 'cheap' | 'near'
+const SORTS: Sort[] = ['best', 'new', 'cheap', 'near']
 
 /** "Near" filters and how close counts as near. */
 export const NEAR = { metro: 1000, rail: 1000, hospital: 2000 } as const
@@ -46,7 +47,7 @@ export function readFilters(p: URLSearchParams): Filters {
     source: (p.get('source') as Source) || null,
     near: (p.get('near') ?? '').split(',').filter(isNear),
     has: (p.get('has') ?? '').split(',').filter(isFacility),
-    sort: p.get('sort') === 'cheap' || p.get('sort') === 'near' ? (p.get('sort') as Sort) : 'new',
+    sort: SORTS.includes(p.get('sort') as Sort) ? (p.get('sort') as Sort) : 'best',
   }
 }
 
@@ -64,7 +65,7 @@ export function writeFilters(f: Filters, base?: URLSearchParams): URLSearchParam
   set('source', f.source)
   set('near', f.near.length > 0 && f.near.join(','))
   set('has', f.has.length > 0 && f.has.join(','))
-  set('sort', f.sort !== 'new' && f.sort)
+  set('sort', f.sort !== 'best' && f.sort)
   return p
 }
 

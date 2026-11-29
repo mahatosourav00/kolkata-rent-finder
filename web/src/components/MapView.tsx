@@ -3,7 +3,7 @@ import type { GeoJSONSource, Map as MLMap, MapLayerMouseEvent, PaddingOptions, S
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef, useState } from 'react'
-import { areaBySlug } from '../lib/areas'
+import { AREAS, areaBySlug } from '../lib/areas'
 import { GROUP_OF, LABEL, loadPlaces, type Near, type Nearby } from '../lib/places'
 import type { Theme } from '../lib/theme'
 import type { Listing } from '../lib/types'
@@ -22,6 +22,20 @@ const PITCH = 55
 const BEARING = -17
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+function readText(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function saveText(key: string, v: string) {
+  try {
+    localStorage.setItem(key, v)
+  } catch {
+    /* private mode */
+  }
+}
 function readPref(key: string, fallback: boolean): boolean {
   try {
     const v = localStorage.getItem(key)
@@ -82,7 +96,8 @@ function toGeoJSON(points: Listing[]): GeoJSON.FeatureCollection {
       .map((l) => ({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [l.lng!, l.lat!] },
-        properties: { id: l.id, rent: l.rent, label: shortRent(l.rent) },
+        // ln(rent) lets a cluster show the geometric mean: a typical rent that one typo can't drag up.
+        properties: { id: l.id, rent: l.rent, label: shortRent(l.rent), ln: Math.log(Math.max(1, l.rent)) },
       })),
   }
 }
@@ -101,6 +116,24 @@ function ring(lng: number, lat: number, m: number): GeoJSON.Feature {
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 
+const AREA_FC: GeoJSON.FeatureCollection = {
+  type: 'FeatureCollection',
+  features: AREAS.map((a) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [a.lng, a.lat] }, properties: { slug: a.slug, name: a.name } })),
+}
+
+/** The typical rent of a cluster, written like a pin: ₹14k, ₹1.2L. Mirrors shortRent. */
+const TYPICAL: maplibregl.ExpressionSpecification = ['^', ['e'], ['/', ['get', 'ln'], ['get', 'point_count']]]
+const CLUSTER_LABEL: maplibregl.ExpressionSpecification = [
+  'format',
+  ['case',
+    ['>=', TYPICAL, 100000], ['concat', '~₹', ['to-string', ['/', ['round', ['/', TYPICAL, 10000]], 10]], 'L'],
+    ['concat', '~₹', ['to-string', ['/', ['round', ['/', TYPICAL, 500]], 2]], 'k']],
+  { 'font-scale': 1 },
+  '\n', {},
+  ['concat', ['get', 'point_count_abbreviated'], ' places'],
+  { 'font-scale': 0.74, 'text-font': ['literal', ['Noto Sans Regular']] },
+]
+
 function nearbyGeoJSON(n: Nearby | null, at: Listing | null): { places: GeoJSON.FeatureCollection; rings: GeoJSON.FeatureCollection } {
   if (!n || !at || at.lat == null || at.lng == null) return { places: EMPTY_FC, rings: EMPTY_FC }
   return {
@@ -114,16 +147,32 @@ function nearbyGeoJSON(n: Nearby | null, at: Listing | null): { places: GeoJSON.
   }
 }
 
-type Look = { threeD: boolean; sat: boolean }
+/** Street follows the app's light or dark theme; Night is always the dark city with the yellow glow up. */
+export type Mode = 'street' | 'night' | 'sat'
+const MODES: { id: Mode; label: string }[] = [
+  { id: 'street', label: 'Street' },
+  { id: 'night', label: 'Night' },
+  { id: 'sat', label: 'Satellite' },
+]
+type Look = { threeD: boolean; mode: Mode; glow: boolean; names: boolean; metro: boolean }
+const METRO_LAYERS = ['metro-casing', 'metro', 'metro-stations', 'metro-names']
 const show = (m: MLMap, id: string, on: boolean) => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+const styleFor = (mode: Mode, theme: Theme) => (mode === 'night' ? STYLES.dark : STYLES[theme])
 
 /** Street map: the basemap's own fills. Satellite: photos under its roads and names, fills off. */
-function applyLook(m: MLMap, fills: string[], { threeD, sat }: Look) {
+function applyLook(m: MLMap, fills: string[], { threeD, mode, glow, names, metro }: Look) {
+  const sat = mode === 'sat'
   show(m, 'satellite', sat)
   for (const id of fills) show(m, id, !sat && (id !== 'building' || !threeD))
   show(m, 'buildings-3d', threeD)
-  if (m.getLayer('buildings-3d')) m.setPaintProperty('buildings-3d', 'fill-extrusion-opacity', sat ? 0.4 : 0.9)
+  if (m.getLayer('buildings-3d')) m.setPaintProperty('buildings-3d', 'fill-extrusion-opacity', sat ? 0.4 : mode === 'night' ? 0.75 : 0.9)
+  show(m, 'glow', glow)
+  show(m, 'area-names', names)
+  for (const id of METRO_LAYERS) show(m, id, metro)
 }
+
+/** Colours for our own layers on the Night map, whatever the app's theme (tokens follow the theme). */
+const NIGHT = { ink: 'rgb(242, 239, 232)', paper: 'rgb(24, 23, 21)', surface: 'rgb(30, 29, 27)', block: 'rgb(58, 55, 50)' }
 
 const TAG_LAYOUT: SymbolLayerSpecification['layout'] = {
   'text-field': ['get', 'label'],
@@ -145,9 +194,11 @@ type Props = {
   padding: PaddingOptions
   nearby?: Nearby | null
   place?: Near | null
+  /** Tapping an area's name on the map picks that area. */
+  onArea?: (slug: string) => void
 }
 
-export function MapView({ points, area, focus = null, selected = null, onSelect, theme, padding, nearby = null, place = null }: Props) {
+export function MapView({ points, area, focus = null, selected = null, onSelect, theme, padding, nearby = null, place = null, onArea }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<MLMap | null>(null)
   const ready = useRef(false)
@@ -155,13 +206,22 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
   latest.current = { points, focus, selected, nearby }
   const pick = useRef(onSelect)
   pick.current = onSelect
+  const pickArea = useRef(onArea)
+  pickArea.current = onArea
   const [threeD, setThreeD] = useState(() => readPref('krf-map-3d', true))
-  const [sat, setSat] = useState(() => readPref('krf-map-sat', false))
+  const [mode, setMode] = useState<Mode>(() => {
+    const v = readText('krf-map-mode')
+    if (v === 'street' || v === 'night' || v === 'sat') return v
+    return readPref('krf-map-sat', false) ? 'sat' : 'street'
+  })
+  const [glow, setGlow] = useState(() => readPref('krf-map-glow', true))
+  const [names, setNames] = useState(() => readPref('krf-map-names', true))
+  const [metro, setMetro] = useState(() => readPref('krf-map-metro', true))
   const [layers, setLayers] = useState(false)
-  const look = useRef<Look>({ threeD, sat })
-  look.current = { threeD, sat }
+  const look = useRef<Look>({ threeD, mode, glow, names, metro })
+  look.current = { threeD, mode, glow, names, metro }
   const fills = useRef<string[]>([])
-  const styleTheme = useRef(theme)
+  const styleUrl = useRef(styleFor(mode, theme))
   const firstPadding = useRef(padding)
   const pad = useRef(padding)
   pad.current = padding
@@ -191,7 +251,7 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
     if (!el.current) return
     const m = new maplibregl.Map({
       container: el.current,
-      style: STYLES[styleTheme.current],
+      style: styleUrl.current,
       center: KOLKATA,
       zoom: 10.6,
       pitch: look.current.threeD ? PITCH : 0,
@@ -208,12 +268,14 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
     // Runs on the first load and again after every light/dark style swap, which wipes our layers.
     const setup = () => {
       ready.current = false
-      const ink = token('--color-ink')
-      const paper = token('--color-paper')
-      const surface = token('--color-surface-solid')
+      const night = look.current.mode === 'night'
+      const ink = night ? NIGHT.ink : token('--color-ink')
+      const paper = night ? NIGHT.paper : token('--color-paper')
+      const surface = night ? NIGHT.surface : token('--color-surface-solid')
       const mark = token('--color-mark')
       const markInk = token('--color-mark-ink')
-      const block = token('--color-paper-3')
+      const block = night ? NIGHT.block : token('--color-paper-3')
+      const dark = night || styleUrl.current === STYLES.dark
       const poi = {
         transport: token('--color-poi-transport'),
         needs: token('--color-poi-needs'),
@@ -243,6 +305,7 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
       const opts = { pixelRatio: 2, stretchX: [[22, 26]] as [number, number][], stretchY: [[21, 23]] as [number, number][], content: [16, 8, 32, 36] as [number, number, number, number] }
       m.addImage('tag', pill(mark, markInk), opts)
       m.addImage('tag-on', pill(ink, surface), opts)
+      m.addImage('tag-group', pill(mark, surface), { ...opts, stretchY: [[16, 28]] as [number, number][], content: [14, 6, 34, 38] as [number, number, number, number] })
 
       // Walking rings and nearby places for the open listing, under the price tags.
       m.addSource('rings', { type: 'geojson', data: EMPTY_FC })
@@ -269,19 +332,38 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
       })
 
       // Wider merging and smaller dots with a thin paper ring: the map reads as a few clear groups, not a carpet.
-      m.addSource('listings', { type: 'geojson', data: toGeoJSON(latest.current.points), cluster: true, clusterRadius: 64, clusterMaxZoom: 15 })
+      // The density glow: every matching place as warm taxi-yellow light, brightest where most are.
+      // It carries the overview when zoomed out and fades away as the rent tags take over.
+      m.addSource('heat', { type: 'geojson', data: toGeoJSON(latest.current.points) })
       m.addLayer({
-        id: 'clusters', type: 'circle', source: 'listings', filter: ['has', 'point_count'],
+        id: 'glow', type: 'heatmap', source: 'heat', maxzoom: 15,
         paint: {
-          'circle-color': mark,
-          'circle-radius': ['step', ['get', 'point_count'], 13, 10, 15, 50, 18, 200, 21],
-          'circle-stroke-width': 2,
-          'circle-stroke-color': surface,
+          'heatmap-weight': 1,
+          'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 9, 0.18, 12, 0.45, 14, 1],
+          'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 9, 8, 12, 18, 14.5, 30],
+          'heatmap-color': dark
+            ? ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(255, 190, 0, 0)', 0.1, 'rgba(255, 186, 10, 0.16)', 0.35, 'rgba(255, 196, 30, 0.42)', 0.7, 'rgba(255, 210, 60, 0.66)', 1, 'rgba(255, 228, 120, 0.8)']
+            : ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(250, 190, 0, 0)', 0.1, 'rgba(250, 196, 0, 0.12)', 0.4, 'rgba(250, 190, 0, 0.26)', 0.75, 'rgba(245, 178, 0, 0.36)', 1, 'rgba(238, 165, 0, 0.44)'],
+          'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 9, 1, 13, 0.8, 15, 0],
         },
+      }, 'rings')
+
+      // Area names from our own list (the names the filters use), quiet, under the tags. Tap one to pick it.
+      m.addSource('areas', { type: 'geojson', data: AREA_FC })
+      m.addLayer({
+        id: 'area-names', type: 'symbol', source: 'areas', minzoom: 11.2, maxzoom: 14.5,
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11.2, 10.5, 14, 13], 'text-letter-spacing': 0.02, 'text-max-width': 8, 'text-padding': 6 },
+        paint: { 'text-color': ink, 'text-opacity': 0.62, 'text-halo-color': paper, 'text-halo-width': 1.8 },
+      })
+
+      // Groups are rent tags too: the typical rent of the places in them, and how many there are.
+      m.addSource('listings', {
+        type: 'geojson', data: toGeoJSON(latest.current.points), cluster: true, clusterRadius: 84, clusterMaxZoom: 15,
+        clusterProperties: { ln: ['+', ['get', 'ln']] },
       })
       m.addLayer({
-        id: 'cluster-count', type: 'symbol', source: 'listings', filter: ['has', 'point_count'],
-        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
+        id: 'clusters', type: 'symbol', source: 'listings', filter: ['has', 'point_count'],
+        layout: { ...TAG_LAYOUT, 'text-field': CLUSTER_LABEL, 'text-size': 12.5, 'text-line-height': 1, 'icon-image': 'tag-group', 'icon-text-fit-padding': [3, 8, 2, 8], 'symbol-sort-key': ['-', 0, ['get', 'point_count']] },
         paint: { 'text-color': markInk },
       })
       m.addLayer({
@@ -327,6 +409,7 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
             layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-optional': true },
             paint: { 'text-color': ink, 'text-halo-color': paper, 'text-halo-width': 1.6 },
           }, 'rings')
+          applyLook(m, fills.current, look.current)
         })
         .catch(() => {
           /* the map still works without metro lines */
@@ -345,7 +428,12 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
     for (const layer of ['points', 'focus']) {
       m.on('click', layer, (e: MapLayerMouseEvent) => pick.current?.(e.features![0].properties!.id as string))
     }
-    for (const layer of ['clusters', 'points', 'focus']) {
+    m.on('click', 'area-names', (e: MapLayerMouseEvent) => {
+      // A tag under the finger wins over the name.
+      if (m.queryRenderedFeatures(e.point, { layers: ['clusters', 'points', 'focus'].filter((id) => m.getLayer(id)) }).length) return
+      pickArea.current?.(e.features![0].properties!.slug as string)
+    })
+    for (const layer of ['clusters', 'points', 'focus', 'area-names']) {
       m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
       m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''))
     }
@@ -359,19 +447,28 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
     }
   }, [])
 
-  // Light/dark: swap the basemap; `setup` re-adds our layers in the new colours.
+  // Light/dark or Night: swap the basemap; `setup` re-adds our layers in the new colours.
   useEffect(() => {
     const m = map.current
-    if (!m || styleTheme.current === theme) return
-    styleTheme.current = theme
+    const want = styleFor(mode, theme)
+    if (!m || styleUrl.current === want) {
+      // Same basemap (e.g. Street to Satellite): just switch layers. Night's colours need a fresh setup though.
+      if (m && ready.current) applyLook(m, fills.current, look.current)
+      return
+    }
+    styleUrl.current = want
     ready.current = false
-    m.setStyle(STYLES[theme], { diff: false })
-  }, [theme])
+    m.setStyle(want, { diff: false })
+  }, [theme, mode])
 
   useEffect(() => {
     const m = map.current
     if (!m) return
-    const apply = () => (m.getSource('listings') as GeoJSONSource | undefined)?.setData(toGeoJSON(points))
+    const apply = () => {
+      const fc = toGeoJSON(points)
+      ;(m.getSource('listings') as GeoJSONSource | undefined)?.setData(fc)
+      ;(m.getSource('heat') as GeoJSONSource | undefined)?.setData(fc)
+    }
     if (ready.current) apply()
     else m.once('idle', apply)
   }, [points])
@@ -430,48 +527,91 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
     savePref('krf-map-3d', next)
     const m = map.current
     if (!m) return
-    if (ready.current) applyLook(m, fills.current, { threeD: next, sat })
+    if (ready.current) applyLook(m, fills.current, { ...look.current, threeD: next })
     const tilt = next ? { pitch: PITCH, bearing: BEARING } : { pitch: 0, bearing: 0 }
     if (still()) m.jumpTo(tilt)
     else m.easeTo({ ...tilt, duration: 700 })
   }
 
-  const toggleSat = () => {
-    const next = !sat
-    setSat(next)
-    savePref('krf-map-sat', next)
+  const pickMode = (next: Mode) => {
+    setMode(next)
+    saveText('krf-map-mode', next)
+  }
+  const flip = (key: 'glow' | 'names' | 'metro', set: (v: boolean) => void) => () => {
+    const next = !look.current[key]
+    set(next)
+    savePref(`krf-map-${key}`, next)
     const m = map.current
-    if (m && ready.current) applyLook(m, fills.current, { threeD, sat: next })
+    if (m && ready.current) applyLook(m, fills.current, { ...look.current, [key]: next })
   }
 
+  /** Back to the whole city (or the chosen area). */
+  const home = () => {
+    const m = map.current
+    if (!m) return
+    const a = areaBySlug(area)
+    const tilt = look.current.threeD ? { pitch: PITCH, bearing: BEARING } : { pitch: 0, bearing: 0 }
+    const go = a ? { center: [a.lng, a.lat] as [number, number], zoom: 13.8, ...tilt } : { center: KOLKATA, zoom: 10.6, ...tilt }
+    if (still()) m.jumpTo(go)
+    else m.flyTo(go)
+  }
+
+  const toggles = (
+    <>
+      <label className="switch">
+        <input type="checkbox" checked={glow} onChange={flip('glow', setGlow)} />
+        <span>Where the places are (glow)</span>
+      </label>
+      <label className="switch">
+        <input type="checkbox" checked={names} onChange={flip('names', setNames)} />
+        <span>Area names</span>
+      </label>
+      <label className="switch">
+        <input type="checkbox" checked={metro} onChange={flip('metro', setMetro)} />
+        <span>Metro lines</span>
+      </label>
+      <label className="switch">
+        <input type="checkbox" checked={threeD} onChange={toggle3D} />
+        <span>3D buildings</span>
+      </label>
+    </>
+  )
+
   return (
-    <div className="map-wrap">
+    <div className="map-wrap" data-mode={mode}>
       <div ref={el} className="map" role="region" aria-label="Map of listings" />
       <div className="map-tools" role="group" aria-label="Map style">
-        <button type="button" aria-pressed={sat} onClick={toggleSat}>
-          Satellite
-        </button>
+        {MODES.map((o) => (
+          <button key={o.id} type="button" aria-pressed={mode === o.id} onClick={() => pickMode(o.id)}>
+            {o.label}
+          </button>
+        ))}
+        <span className="map-tools__sep" aria-hidden="true" />
         <button type="button" aria-pressed={threeD} onClick={toggle3D}>
           3D
         </button>
       </div>
-      {/* Phones: one layers button instead of the two-button switch. */}
       <div className="map-layers">
         <button type="button" className="map-layers__btn" aria-expanded={layers} aria-label="Map layers" onClick={() => setLayers((v) => !v)}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">
             <path d="m12 3 9.5 5L12 13 2.5 8 12 3Zm0 1.7L5.7 8 12 11.3 18.3 8 12 4.7ZM4.1 11.6l7.9 4.2 7.9-4.2 1.6.8L12 17.5l-9.5-5.1 1.6-.8Zm0 4 7.9 4.2 7.9-4.2 1.6.8L12 21.5l-9.5-5.1 1.6-.8Z" />
           </svg>
         </button>
+        <button type="button" className="map-layers__btn" aria-label="Show all of Kolkata again" title="Reset the view" onClick={home}>
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="currentColor">
+            <path d="M12 3 2 11.5l1 1.2L5 11v10h14V11l2 1.7 1-1.2L12 3Zm5 16.5h-3.5V14h-3v5.5H7V9.7l5-4.3 5 4.3v9.8Z" />
+          </svg>
+        </button>
         {layers && (
-          <div className="map-layers__menu" role="group" aria-label="Map style">
-            <label className="switch">
-              <input type="checkbox" checked={sat} onChange={toggleSat} />
-              <span>Satellite photos</span>
-            </label>
-            <label className="switch">
-              <input type="checkbox" checked={threeD} onChange={toggle3D} />
-              <span>3D buildings</span>
-            </label>
+          <div className="map-layers__menu" role="group" aria-label="Map layers">
+            <div className="seg" role="group" aria-label="Map style">
+              {MODES.map((o) => (
+                <button key={o.id} type="button" aria-pressed={mode === o.id} onClick={() => pickMode(o.id)}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            {toggles}
           </div>
         )}
       </div>

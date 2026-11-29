@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { matches, MAX_AGE_DAYS, NEAR, type Filters } from './filters'
 import { metres } from './places'
+import { byScore } from './score'
 import type { Kind, Listing } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -38,15 +39,17 @@ const far = (o: NonNullable<Origin>, l: Pick<Listing, 'lat' | 'lng'>) => (l.lat 
 export async function searchListings(f: Filters, page = 0, origin: Origin = null): Promise<SearchResult> {
   const near = f.sort === 'near' && origin
   if (!supabase) {
-    const all = (await loadSample()).filter((l) => matches(l, f))
+    let all = (await loadSample()).filter((l) => matches(l, f))
     if (near) all.sort((a, b) => far(origin, a) - far(origin, b))
     else if (f.sort === 'cheap') all.sort((a, b) => a.rent - b.rent)
+    else if (f.sort === 'best') all = byScore(all, await rentStatsMap())
     else all.sort((a, b) => (b.posted_at ?? '').localeCompare(a.posted_at ?? ''))
     return { rows: all.slice(0, (page + 1) * PAGE), total: all.length }
   }
-  if (near) {
-    // Rank every matching pin by distance, then fetch the full rows for this page.
-    const pts = (await mapPoints(f)).sort((a, b) => far(origin, a) - far(origin, b))
+  if (near || f.sort === 'best') {
+    // Rank every matching pin (by distance or by score), then fetch the full rows for this page.
+    const all = await mapPoints(f)
+    const pts = near ? all.sort((a, b) => far(origin, a) - far(origin, b)) : byScore(all, await rentStatsMap())
     const ids = pts.slice(0, (page + 1) * PAGE).map((p) => p.id!)
     if (ids.length === 0) return { rows: [], total: 0 }
     const { data, error } = await supabase.from('listings').select(COLUMNS).in('id', ids)
@@ -83,7 +86,7 @@ export async function mapPoints(f: Filters): Promise<Listing[]> {
   if (!supabase) return (await loadSample()).filter((l) => matches(l, f) && l.lat != null)
   let q = supabase
     .from('listings')
-    .select('id,kind,rent,lat,lng,area_slug,title,source,source_url,posted_at,locality')
+    .select('id,kind,rent,lat,lng,area_slug,title,source,source_url,posted_at,locality,metro_m,rail_m,hospital_m,poster_kind,size_sqft,furnishing,loc_approx')
     .eq('status', 'active')
     .gt('expires_at', new Date().toISOString())
     .or(`posted_at.is.null,posted_at.gte.${new Date(Date.now() - MAX_AGE_DAYS * 86_400_000).toISOString()}`)
@@ -111,6 +114,23 @@ export async function getListing(id: string): Promise<Listing | null> {
   return data as Listing | null
 }
 
+/** Other current listings in the same building (society), for the card's "This building" table. */
+export async function buildingListings(society: string): Promise<Listing[]> {
+  const name = society.trim().toLowerCase()
+  if (!name) return []
+  const cutoff = Date.now() - MAX_AGE_DAYS * 86_400_000
+  if (!supabase) return (await loadSample()).filter((l) => l.details?.society?.trim().toLowerCase() === name && (!l.posted_at || new Date(l.posted_at).getTime() >= cutoff))
+  const { data, error } = await supabase
+    .from('listings')
+    .select('id,kind,rent,size_sqft,posted_at')
+    .eq('status', 'active')
+    .gt('expires_at', new Date().toISOString())
+    .ilike('details->>society', society.trim())
+    .limit(200)
+  if (error) throw error
+  return (data ?? []) as Listing[]
+}
+
 export interface RentStat {
   area_slug: string
   kind: Kind
@@ -122,6 +142,18 @@ export interface RentStat {
 
 function quantile(sorted: number[], q: number) {
   return sorted[Math.min(sorted.length - 1, Math.floor(q * (sorted.length - 1)))]
+}
+
+let statsMap: Promise<Map<string, RentStat>> | null = null
+/** Rent stats keyed by "area|kind", loaded once. An empty map if they fail (scores then skip value). */
+export function rentStatsMap(): Promise<Map<string, RentStat>> {
+  statsMap ??= rentStats()
+    .then((all) => new Map(all.map((s) => [`${s.area_slug}|${s.kind}`, s])))
+    .catch(() => {
+      statsMap = null
+      return new Map<string, RentStat>()
+    })
+  return statsMap
 }
 
 export async function rentStats(): Promise<RentStat[]> {

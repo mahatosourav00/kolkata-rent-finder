@@ -52,3 +52,10 @@ export function toggleSaved(l: Listing) {
 export function removeSaved(id: string) {
   write(read().filter((x) => x.id !== id))
 }
+
+/** Add several at once (a list someone shared), skipping ones already saved. */
+export function saveAll(ls: Listing[]) {
+  const list = read()
+  const fresh = ls.filter((l) => l.id && !isSaved(list, l.id)).map((l) => ({ ...l, saved_at: new Date().toISOString() }) as Listing)
+  if (fresh.length) write([...fresh, ...list].slice(0, MAX))
+}

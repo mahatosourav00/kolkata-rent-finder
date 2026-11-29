@@ -6,6 +6,7 @@ import { fromMyPlace, km, useMyPlace } from '../lib/myplace'
 import { daysAgo, kindLabel, rupees, SOURCE_LABEL, type Listing } from '../lib/types'
 import { thumbFor } from '../lib/portalPhotos'
 import { SaveButton } from './SaveButton'
+import { ScoreChip } from './ScoreCard'
 
 export function facts(l: Listing): string[] {
   const out: string[] = []
@@ -83,13 +84,11 @@ export function ListingRows({
                 {kindLabel(l.kind)} in {placeLine(l)}
               </span>
               {facts(l).length > 0 && <span className="row__facts">{facts(l).join(', ')}</span>}
-              {(price || noBroker) && (
-                <span className="row__extra">
-                  {noBroker && <span className="tone tone--below">No brokerage</span>}
-                  {price && price.tone !== 'typical' && <span className={`tone tone--${price.tone}`}>{price.short}</span>}
-                  {price && price.tone === 'typical' && <span className="tone">{price.short}</span>}
-                </span>
-              )}
+              <span className="row__extra">
+                <ScoreChip l={l} stats={stats} />
+                {price && <span className={`signal signal--${price.tone}`}>{price.short}</span>}
+                {noBroker && <span className="signal signal--below">No brokerage</span>}
+              </span>
               <span className="row__meta">
                 {SOURCE_LABEL[l.source]}
                 {l.posted_at ? `, posted ${daysAgo(l.posted_at)}` : ''}

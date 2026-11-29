@@ -8,6 +8,11 @@ import { MyPlacePicker } from '../components/MyPlacePicker'
 import { useNearby } from '../components/Nearby'
 import { Portals } from '../components/Portals'
 import { ThemeToggle } from '../components/ThemeToggle'
+import { Freshness, MethodNote } from '../components/DataNotes'
+import { firstVisit, Guide } from '../components/Guide'
+import { Presets } from '../components/Presets'
+import { downloadCsv, toCsv } from '../lib/csv'
+import { byScore } from '../lib/score'
 import { PEEK_PX, halfPx, useSheetDrag, type Snap } from '../components/Sheet'
 import { areaBySlug } from '../lib/areas'
 import { getListing, isLive, mapPoints, PAGE, searchListings } from '../lib/data'
@@ -57,12 +62,13 @@ export function SearchPage() {
   const [focus, setFocus] = useState<Listing | null>(null)
   const [open, setOpen] = useState<Listing | null>(null)
   const [focusArea, setFocusArea] = useState(false)
+  const [guide, setGuide] = useState(firstVisit)
   const key = writeFilters(filters).toString()
   const origin = useMyPlace()
   const saved = useSaved()
   const stats = useRentStats()
-  // Closest-first needs a place; without one fall back to newest.
-  const sortBy: Sort = filters.sort === 'near' && !origin ? 'new' : filters.sort
+  // Closest-first needs a place; without one fall back to the best match.
+  const sortBy: Sort = filters.sort === 'near' && !origin ? 'best' : filters.sort
   const originKey = sortBy === 'near' && origin ? `${origin.lat},${origin.lng}` : ''
 
   useEffect(() => setPage(0), [key])
@@ -177,6 +183,22 @@ export function SearchPage() {
   const padding = isWide
     ? { left: PANEL_W + 24, right: card ? CARD_W + 24 : 0, top: 0, bottom: 0 }
     : { left: 0, right: 0, top: card ? 0 : 72, bottom: card ? Math.round((innerHeight - 64) * CARD_SHARE) : snap === 'peek' ? PEEK_PX : halfPx() }
+  // "/" jumps to the area search, as on most search sites (not while typing somewhere).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      if (!isWide) return openFilters(true)
+      const input = document.querySelector<HTMLInputElement>('.panel .area-pick input')
+      if (!input) return
+      e.preventDefault()
+      input.focus()
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  })
+  const download = () => downloadCsv(`kolkata-rentals-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(byScore(points, stats), stats))
   const extra = countExtra(filters)
   const anyFilter = !!(filters.kind || filters.max || filters.min || filters.area || extra)
   const clear = () => update({ ...EMPTY, sort: filters.sort })
@@ -185,7 +207,7 @@ export function SearchPage() {
     <div className="stage" data-sheet={snap} data-card={card ? 'open' : undefined}>
       <div className="stage__map">
         <Suspense fallback={<div className="map" aria-busy="true" aria-label="Loading map" />}>
-          <MapView points={points} area={filters.area} focus={focus} selected={card} onSelect={select} theme={theme} padding={padding} nearby={nearby} place={place} />
+          <MapView points={points} area={filters.area} focus={focus} selected={card} onSelect={select} theme={theme} padding={padding} nearby={nearby} place={place} onArea={(area) => update({ ...filters, area })} />
         </Suspense>
       </div>
 
@@ -193,6 +215,9 @@ export function SearchPage() {
         <NavLink to="/areas">Areas</NavLink>
         <NavLink to="/saved">{saved.length ? `Saved (${saved.length})` : 'Saved'}</NavLink>
         <NavLink to="/safety">Stay safe</NavLink>
+        <button type="button" className="float-nav__btn" onClick={() => setGuide(true)}>
+          Guide
+        </button>
         <ThemeToggle />
       </nav>
 
@@ -251,6 +276,7 @@ export function SearchPage() {
               </div>
               <h1 className="panel__title">Find a place to rent.</h1>
               {!isLive && <p className="small muted panel__note">Preview: a saved sample of real listings.</p>}
+              <Presets filters={filters} onPick={update} />
               <Finder filters={filters} onChange={update} />
               <MyPlacePicker />
               <div className="results-head">
@@ -261,12 +287,14 @@ export function SearchPage() {
                   </button>
                 )}
               </div>
+              <Freshness points={points} />
             </>
           )}
           <div className="results-tools">
             <label className="sort">
               Sort by
               <select className="select" value={sortBy} onChange={(e) => update({ ...filters, sort: e.target.value as Sort })}>
+                <option value="best">Best match</option>
                 <option value="new">Newest first</option>
                 <option value="cheap">Lowest rent first</option>
                 <option value="near" disabled={!origin}>
@@ -314,21 +342,28 @@ export function SearchPage() {
                   Show more
                 </button>
               )}
+              {points.length > 0 && (
+                <button type="button" className="link-btn results-csv" onClick={download}>
+                  Download {points.length === 1 ? 'this place' : `these ${points.length.toLocaleString('en-IN')} places`} as a spreadsheet (CSV)
+                </button>
+              )}
             </>
           )}
+          {!isWide && <Freshness points={points} />}
+          <MethodNote onGuide={() => setGuide(true)} />
           <Portals kind={filters.kind} max={filters.max} area={filters.area} />
-          <p className="small muted">
-            <Link to="/about">Where listings come from</Link>.
-          </p>
         </div>
       </aside>
 
       {filtersOpen && !isWide && (
         <FilterSheet count={count} anyFilter={anyFilter} onClose={closeFilters} onClear={clear}>
+          <Presets filters={filters} onPick={update} />
           <Finder filters={filters} onChange={update} focusArea={focusArea} />
           <MyPlacePicker />
         </FilterSheet>
       )}
+
+      <Guide open={guide} onClose={() => setGuide(false)} />
 
       {card && (
         <aside className="card-panel" aria-label="Listing details">
