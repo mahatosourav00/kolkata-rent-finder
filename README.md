@@ -80,7 +80,7 @@ flowchart LR
 | `data/areas.json` | About 70 areas of Kolkata and around, with name aliases and centres. Shared by the collector and the app |
 | `data/places.json` | Stations, bus stops, markets, hospitals and more, plus the metro lines, from OpenStreetMap |
 | `data/commutes.json` | Optional car times from each area to the main hubs |
-| `supabase/migrations/` | Tables, row-level security, reports, caps and summaries (0001 to 0009) |
+| `supabase/migrations/` | Tables, row-level security, reports, caps and summaries (0001 to 0010) |
 | `.github/workflows/` | `collect.yml` (every 6 hours), `places.yml` (weekly), `test.yml` (every push) |
 | `scripts/` | `probe_sources.py` re-checks which sites can be collected; `fetch_places.py` refreshes places; `area_commutes.py` builds commute times |
 | `docs/sources.md` | The record of what each site allows and why |
@@ -130,6 +130,7 @@ cd collector; uv run python -m krf.run --dry-run --max-pages 3 --out sample.json
    | `0007_bulk_shares.sql` | Up to 60 shared Facebook links per person, 40 an hour, for bulk paste |
    | `0008_grants.sql` | Gives the API roles access to the tables (newer Supabase projects don't do this automatically). Row-level security still applies |
    | `0009_read_only.sql` | Makes the app read-only: visitors can only read, and only the collector writes |
+   | `0010_history_grant.sql` | Lets the collector save the daily rent snapshot behind the area trend charts |
 
 3. Database > Extensions: enable `pg_cron`. Then run the commented `cron.schedule(...)` line at the end of `0001_init.sql`, which clears out expired listings weekly.
 4. Optional: Authentication > Sign In / Providers, turn off **Allow new users to sign up**. The app has no sign-in, so nobody needs an account.

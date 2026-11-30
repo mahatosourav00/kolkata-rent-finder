@@ -54,7 +54,9 @@ def main(argv: list[str] | None = None) -> int:
         from .store import SupabaseStore
         store = SupabaseStore()
 
-    dump, failures = [], 0
+    # A site blocking GitHub's servers now and then is normal: warn, don't fail the run.
+    # Fail only when saving to Supabase broke, or no site gave us anything at all.
+    dump, warnings, save_failed, collected = [], [], False, 0
     for source in args.source or list(ADAPTERS):
         fetcher = Fetcher()
         run_id = store.start_run(source) if store else None
@@ -78,9 +80,11 @@ def main(argv: list[str] | None = None) -> int:
                 upserted = store.upsert(listings)
             except Exception as e:  # noqa: BLE001 - record it and carry on with the next site
                 error = f"saving failed: {e}"
+                save_failed = True
         ok = error is None and (bool(listings) or source == "telegram")
         if not ok:
-            failures += 1
+            warnings.append(f"{source}: {(error or 'no listings').splitlines()[-1]}")
+        collected += len(listings)
         if store:
             store.finish_run(run_id, ok, len(listings), upserted, error)
         kinds = Counter(x.kind for x in listings)
@@ -95,11 +99,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[history] rows={store.record_history()}")
         except Exception as e:  # noqa: BLE001
             print(f"[history] skipped: {e}")
+            warnings.append(f"history: {e}")
 
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
             json.dump(dump, f, ensure_ascii=False, indent=1)
-    return 1 if failures else 0
+    for w in warnings:
+        print(f"::warning::{w}")  # shows on the run's summary page in GitHub Actions
+    return 1 if save_failed or not collected else 0
 
 
 if __name__ == "__main__":

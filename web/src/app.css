@@ -512,6 +512,14 @@ ul.chips { list-style: none; margin: 0; padding: 0; }
 .amenities[open] summary::after { transform: translateY(2px) rotate(-135deg); }
 .amenities .chips { padding-top: var(--space-xs); }
 .gallery-wrap { display: grid; gap: var(--space-xs); }
+.detail__media { position: relative; }
+/* Phone only: a solid pill over the first photo. Desktop shows the whole card, rent and all, at once. */
+.detail__tag { position: absolute; top: var(--space-xs); left: var(--space-xs); z-index: 1; min-height: 28px; margin: 0; padding-inline: var(--space-sm); box-shadow: 0 1px 4px oklch(0% 0 0 / 0.25); font-variant-numeric: tabular-nums; }
+.detail__tag.tone { background: var(--color-surface-solid); }
+.detail__tag.tone--below { color: var(--color-success); }
+.detail__tag.tone--above { background: var(--color-mark); color: var(--color-mark-ink); }
+.detail__tag.tone--odd { color: var(--color-error); }
+@media (min-width: 60rem) { .detail__tag { display: none; } }
 .gallery__item { position: relative; }
 .gallery__tag { position: absolute; left: var(--space-xs); bottom: var(--space-xs); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-control); background: var(--color-surface-solid); color: var(--color-ink); font-size: var(--text-xs); font-weight: 600; }
 

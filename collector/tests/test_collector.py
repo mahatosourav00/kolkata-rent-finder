@@ -268,3 +268,20 @@ def test_junk_pins_and_rents_are_cleaned():
     assert not sane(Listing(source="magicbricks", source_id="7", source_url="u", kind="2bhk", rent=2_600_000, title="t"))
     assert sane(Listing(source="magicbricks", source_id="6", source_url="u", kind="2bhk", rent=60_000, title="t"))
     assert not sane(Listing(source="magicbricks", source_id="5", source_url="u", kind="1bhk", rent=300_000, title="t"))
+
+
+def test_a_blocked_site_warns_but_does_not_fail_the_run(monkeypatch, capsys):
+    from krf import run
+    from krf.http import Blocked
+    from krf.models import Listing
+
+    def fake(source, fetcher, max_pages):
+        if source == "magicbricks":
+            raise Blocked("HTTP 403")
+        yield Listing("squareyards", "1", "https://x", "1bhk", 9000, "t")
+
+    monkeypatch.setattr(run, "collect", fake)
+    assert run.main(["--dry-run", "--source", "magicbricks", "--source", "squareyards"]) == 0
+    assert "::warning::magicbricks: blocked: HTTP 403" in capsys.readouterr().out
+    # Every site blocked: nothing new at all, so the run fails.
+    assert run.main(["--dry-run", "--source", "magicbricks"]) == 1

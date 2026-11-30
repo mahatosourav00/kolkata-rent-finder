@@ -96,7 +96,17 @@ export function ListingDetail({
 
   return (
     <article className="detail">
-      {gallery && <PhotoGallery gallery={gallery} title={`${kindLabel(l.kind)} in ${placeLine(l)}`} sourceUrl={fromPortal ? l.source_url : null} />}
+      {gallery && (
+        <div className="detail__media">
+          <PhotoGallery gallery={gallery} title={`${kindLabel(l.kind)} in ${placeLine(l)}`} sourceUrl={fromPortal ? l.source_url : null} />
+          {/* On a phone the card opens on the photos: show the rent against typical straight away. */}
+          {price && (
+            <p className={`detail__tag tone tone--${price.tone}`} aria-hidden="true">
+              {rupees(l.rent)} · {price.short}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="detail__head">
         <span className="detail__src">
