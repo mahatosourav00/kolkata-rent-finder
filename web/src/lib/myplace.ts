@@ -12,6 +12,13 @@ export interface MyPlace {
   lng: number
 }
 
+/** Kolkata's box: south, west, north, east. Keep in step with BBOX in scripts/fetch_places.py. */
+export const BBOX = { south: 22.3, west: 88.1, north: 22.98, east: 88.65 }
+
+export function inCity(lat: number, lng: number): boolean {
+  return lat >= BBOX.south && lat <= BBOX.north && lng >= BBOX.west && lng <= BBOX.east
+}
+
 const KEY = 'krf-my-place'
 const listeners = new Set<() => void>()
 let cached: MyPlace | null | undefined
@@ -61,6 +68,78 @@ export function km(m: number): string {
 export function directionsUrl(from: MyPlace, lat: number, lng: number): string {
   const q = new URLSearchParams({ api: '1', origin: `${lat},${lng}`, destination: `${from.lat},${from.lng}`, travelmode: 'transit' })
   return `https://www.google.com/maps/dir/?${q}`
+}
+
+const NUM = String.raw`-?\d{1,3}(?:\.\d+)?`
+const PAIR = new RegExp(String.raw`^\s*(${NUM})\s*°?\s*([NS])?\s*[,;\s]\s*(${NUM})\s*°?\s*([EW])?\s*$`, 'i')
+const sane = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+
+function pair(text: string): { lat: number; lng: number } | null {
+  const m = PAIR.exec(text)
+  if (!m) return null
+  const lat = Number(m[1]) * (m[2]?.toUpperCase() === 'S' ? -1 : 1)
+  const lng = Number(m[3]) * (m[4]?.toUpperCase() === 'W' ? -1 : 1)
+  return sane(lat, lng) ? { lat, lng } : null
+}
+
+/** Short Google links can't be opened from the browser; the caller tells the person what to do. */
+export function isShortMapLink(text: string): boolean {
+  return /^(https?:\/\/)?(maps\.app\.goo\.gl|goo\.gl\/maps)(\/|$)/i.test(text.trim())
+}
+
+/**
+ * Read a point from what someone pastes: "22.5726, 88.3639", or a Google Maps, OpenStreetMap or
+ * Apple Maps link. Returns null when no point can be found. Does not check the city (see inCity).
+ */
+export function parseLocation(input: string): { lat: number; lng: number } | null {
+  const text = input.trim()
+  if (!text) return null
+  const plain = pair(text)
+  if (plain) return plain
+  if (!/[/?#]/.test(text) || /\s/.test(text)) return null
+
+  // The place itself, not the part of the map on screen.
+  const pin = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(text)
+  if (pin && sane(Number(pin[1]), Number(pin[2]))) return { lat: Number(pin[1]), lng: Number(pin[2]) }
+
+  let url: URL | null = null
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`)
+  } catch {
+    url = null
+  }
+  if (url) {
+    const mlat = Number(url.searchParams.get('mlat'))
+    const mlon = Number(url.searchParams.get('mlon'))
+    if (url.searchParams.has('mlat') && url.searchParams.has('mlon') && sane(mlat, mlon)) return { lat: mlat, lng: mlon }
+    for (const key of ['q', 'query', 'll', 'destination', 'daddr']) {
+      const v = url.searchParams.get(key)
+      const hit = v && pair(v.replace(/^loc:/i, ''))
+      if (hit) return hit
+    }
+  }
+  const view = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(text)
+  if (view && sane(Number(view[1]), Number(view[2]))) return { lat: Number(view[1]), lng: Number(view[2]) }
+  const osm = /#map=\d+(?:\.\d+)?\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)/.exec(text)
+  if (osm && sane(Number(osm[1]), Number(osm[2]))) return { lat: Number(osm[1]), lng: Number(osm[2]) }
+  return null
+}
+
+/** The "pick on the map" mode: the picker turns it on, the map shows a crosshair. */
+let picking = false
+const pickListeners = new Set<() => void>()
+export function setPicking(v: boolean) {
+  picking = v
+  pickListeners.forEach((cb) => cb())
+}
+export function usePicking(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      pickListeners.add(cb)
+      return () => pickListeners.delete(cb)
+    },
+    () => picking,
+  )
 }
 
 export interface PlaceHit extends MyPlace {
@@ -114,7 +193,7 @@ export async function searchWider(query: string): Promise<PlaceHit[]> {
     format: 'jsonv2',
     q: query,
     countrycodes: 'in',
-    viewbox: '88.10,22.98,88.65,22.30',
+    viewbox: `${BBOX.west},${BBOX.north},${BBOX.east},${BBOX.south}`,
     bounded: '1',
     limit: '6',
   })

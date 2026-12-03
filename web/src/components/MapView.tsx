@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef, useState } from 'react'
 import { AREAS, areaBySlug } from '../lib/areas'
+import { inCity, setMyPlace, setPicking, useMyPlace, usePicking } from '../lib/myplace'
 import { GROUP_OF, LABEL, loadPlaces, type Near, type Nearby } from '../lib/places'
 import type { Theme } from '../lib/theme'
 import type { Listing } from '../lib/types'
@@ -208,6 +209,11 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
   pick.current = onSelect
   const pickArea = useRef(onArea)
   pickArea.current = onArea
+  const picking = usePicking()
+  const pickingRef = useRef(false)
+  pickingRef.current = picking
+  const [pickMsg, setPickMsg] = useState('')
+  const myPlace = useMyPlace()
   const [threeD, setThreeD] = useState(() => readPref('krf-map-3d', true))
   const [mode, setMode] = useState<Mode>(() => {
     const v = readText('krf-map-mode')
@@ -429,9 +435,10 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
       m.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom, duration: still() ? 0 : 500 })
     })
     for (const layer of ['points', 'focus']) {
-      m.on('click', layer, (e: MapLayerMouseEvent) => pick.current?.(e.features![0].properties!.id as string))
+      m.on('click', layer, (e: MapLayerMouseEvent) => !pickingRef.current && pick.current?.(e.features![0].properties!.id as string))
     }
     m.on('click', 'area-names', (e: MapLayerMouseEvent) => {
+      if (pickingRef.current) return
       // A tag under the finger wins over the name.
       if (m.queryRenderedFeatures(e.point, { layers: ['clusters', 'points', 'focus'].filter((id) => m.getLayer(id)) }).length) return
       pickArea.current?.(e.features![0].properties!.slug as string)
@@ -504,6 +511,44 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
       pop.remove()
     }
   }, [place])
+
+  // "My place" stays on the map as a star, so the distances in the list have an obvious origin.
+  const mpLat = myPlace?.lat
+  const mpLng = myPlace?.lng
+  const mpLabel = myPlace?.label
+  useEffect(() => {
+    const m = map.current
+    if (!m || mpLat == null || mpLng == null) return
+    const pin = document.createElement('div')
+    pin.className = 'my-pin'
+    pin.setAttribute('role', 'img')
+    pin.setAttribute('aria-label', `My place: ${mpLabel ?? ''}`)
+    pin.title = mpLabel ?? 'My place'
+    pin.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg>'
+    const mk = new maplibregl.Marker({ element: pin }).setLngLat([mpLng, mpLat]).addTo(m)
+    return () => {
+      mk.remove()
+    }
+  }, [mpLat, mpLng, mpLabel])
+
+  useEffect(() => {
+    setPickMsg('')
+    if (!picking) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPicking(false)
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [picking])
+
+  const confirmSpot = () => {
+    const c = map.current?.getCenter()
+    if (!c) return
+    if (!inCity(c.lat, c.lng)) {
+      setPickMsg('That is outside Kolkata. Move the map back over the city.')
+      return
+    }
+    setMyPlace({ label: 'My place', lat: Math.round(c.lat * 1e5) / 1e5, lng: Math.round(c.lng * 1e5) / 1e5 })
+    setPicking(false)
+  }
 
   const { left = 0, right = 0, top = 0, bottom = 0 } = padding
   useEffect(() => {
@@ -599,6 +644,23 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
   return (
     <div className="map-wrap" data-mode={mode}>
       <div ref={el} className="map" role="region" aria-label="Map of listings" />
+      {picking && (
+        <>
+          <div className="pick-cross" aria-hidden="true" />
+          <div className="pick-bar" role="group" aria-label="Pick your place on the map">
+            <p className="pick-bar__text">Move the map to your place</p>
+            {pickMsg && <p className="form__error small">{pickMsg}</p>}
+            <div className="actions">
+              <button type="button" className="btn" onClick={confirmSpot}>
+                Use this spot
+              </button>
+              <button type="button" className="btn btn--secondary" onClick={() => setPicking(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </>
+      )}
       <div className="map-tools" role="group" aria-label="Map style">
         {MODES.map((o) => (
           <button key={o.id} type="button" aria-pressed={mode === o.id} onClick={() => pickMode(o.id)}>
