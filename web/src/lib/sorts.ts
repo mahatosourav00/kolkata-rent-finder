@@ -14,7 +14,7 @@ export const SORT_LABEL: Record<Sort, string> = {
   persqft: 'Lowest rent per sq ft',
   big: 'Biggest first',
   metro: 'Closest to a metro',
-  near: 'Closest to your place',
+  near: 'Shortest trip to your place',
 }
 
 /** Sorts the database can do itself; the rest are worked out here over every matching listing. */
@@ -52,7 +52,10 @@ export function belowTypical(l: Listing, stats: Map<string, RentStat> | null): n
   return (l.rent - s.median) / s.median
 }
 
-export function sortRows<T extends Listing>(rows: T[], sort: Sort, stats: Map<string, RentStat> | null, origin: Origin = null): T[] {
+/** Minutes from the person's place to a listing, when known. */
+export type TripMinutes = ((l: Listing) => number | null) | null
+
+export function sortRows<T extends Listing>(rows: T[], sort: Sort, stats: Map<string, RentStat> | null, origin: Origin = null, tripMin: TripMinutes = null): T[] {
   switch (sort) {
     case 'best':
       return byScore(rows, stats)
@@ -69,7 +72,9 @@ export function sortRows<T extends Listing>(rows: T[], sort: Sort, stats: Map<st
     case 'metro':
       return by(rows, (l) => l.metro_m)
     case 'near':
-      return origin ? by(rows, (l) => (l.lat == null || l.lng == null ? null : metres(origin.lat, origin.lng, l.lat, l.lng))) : byScore(rows, stats)
+      if (!origin) return byScore(rows, stats)
+      // Shortest trip when trip times are known (routed area times, or estimates); else the straight line.
+      return by(rows, (l) => (tripMin ? tripMin(l) : l.lat == null || l.lng == null ? null : metres(origin.lat, origin.lng, l.lat, l.lng)))
     default:
       return by(rows, (l) => (l.posted_at ? -new Date(l.posted_at).getTime() : null))
   }

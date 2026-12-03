@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { daysAgo, kindLabel, rupees, SOURCE_LABEL, type Listing } from '../lib/types'
 import type { Near, Nearby } from '../lib/places'
 import { placeLine } from './ListingRows'
 import { NearbySection } from './Nearby'
 import { ago, priceCheck, useRentStats } from '../lib/insights'
-import { directionsUrl, fromMyPlace, km, useMyPlace } from '../lib/myplace'
+import { directionsUrl, fromMyPlace, km, useMyPlace, type MyPlace } from '../lib/myplace'
+import { loadRoute, tripText, useTrips, type Trip } from '../lib/travel'
+import { TravelMode } from './TravelMode'
 import { MyPlacePicker } from './MyPlacePicker'
 import { galleryFor } from '../lib/portalPhotos'
 import { MoveInCost } from './MoveInCost'
@@ -194,12 +196,10 @@ export function ListingDetail({
         <h3 id="commute-title">Your daily trip</h3>
         {origin && away != null && l.lat != null && l.lng != null ? (
           <>
-            <p>
-              <strong>{km(away)}</strong> from {origin.label} in a straight line{l.loc_approx ? ', roughly' : ''}. Roads add a bit more.
-            </p>
+            <TripLine l={l} origin={origin} away={away} />
             <div className="actions">
               <a className="btn btn--secondary" href={directionsUrl(origin, l.lat, l.lng)} target="_blank" rel="noopener noreferrer">
-                Bus and metro route in Google Maps
+                Bus/metro time on Google Maps
               </a>
             </div>
           </>
@@ -256,5 +256,45 @@ export function ListingDetail({
         )}
       </div>
     </article>
+  )
+}
+
+/** "≈ 25 min drive to Sector V · 6.8 km in a straight line", then the exact time once the route comes back. */
+function TripLine({ l, origin, away }: { l: Listing; origin: MyPlace; away: number }) {
+  const trips = useTrips()
+  const [exact, setExact] = useState<Trip | null>(null)
+  const { lat, lng } = l
+  useEffect(() => {
+    setExact(null)
+    if (lat == null || lng == null || l.loc_approx) return
+    let live = true
+    loadRoute(origin, lat, lng, trips.mode).then((r) => live && r && setExact({ minutes: r.minutes, quality: 'exact' }))
+    return () => {
+      live = false
+    }
+  }, [lat, lng, l.loc_approx, origin, trips.mode])
+  const trip = exact ?? trips.of(l)
+  return (
+    <>
+      <TravelMode />
+      <p>
+        {trip && (
+          <>
+            <strong>{tripText(trip, trips.mode)}</strong> to {origin.label}
+            {' · '}
+          </>
+        )}
+        {km(away)} in a straight line{l.loc_approx ? ', roughly' : ''}.
+      </p>
+      {trip && (
+        <p className="small muted">
+          {trip.quality === 'exact'
+            ? 'Routed on the road map, without traffic.'
+            : trip.quality === 'about'
+              ? 'Worked out from the route to the middle of the area, without traffic.'
+              : 'A rough estimate from the straight line: the route service is busy or off.'}
+        </p>
+      )}
+    </>
   )
 }

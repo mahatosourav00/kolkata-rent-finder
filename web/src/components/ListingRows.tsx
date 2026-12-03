@@ -3,6 +3,7 @@ import { areaName } from '../lib/areas'
 import type { RentStat } from '../lib/data'
 import { priceCheck } from '../lib/insights'
 import { fromMyPlace, km, useMyPlace } from '../lib/myplace'
+import { tripText, useTrips } from '../lib/travel'
 import { daysAgo, kindLabel, rupees, SOURCE_LABEL, type Listing } from '../lib/types'
 import { thumbFor } from '../lib/portalPhotos'
 import { SaveButton } from './SaveButton'
@@ -43,11 +44,13 @@ export function ListingRows({
   repeats?: Map<string, Listing[]>
 }) {
   const origin = useMyPlace()
+  const trips = useTrips()
   return (
     <ul className="rows">
       {rows.map((l) => {
         const price = priceCheck(l, stats)
         const away = origin ? fromMyPlace(origin, l.lat, l.lng) : null
+        const trip = origin ? trips.of(l) : null
         const more = (l.id && repeats?.get(l.id)?.length) || 0
         const thumb = thumbFor(l)
         const noBroker = l.details?.terms?.includes('No brokerage')
@@ -92,7 +95,7 @@ export function ListingRows({
               <span className="row__meta">
                 {SOURCE_LABEL[l.source]}
                 {l.posted_at ? `, posted ${daysAgo(l.posted_at)}` : ''}
-                {away != null && origin ? `, ${km(away)} from ${origin.label}` : ''}
+                {away != null && origin ? `, ${trip ? `${tripText(trip, trips.mode)} · ` : ''}${km(away)} from ${origin.label}` : ''}
                 {more > 0 ? (more === 1 ? ', posted twice' : `, posted ${more + 1} times`) : ''}
               </span>
             </Link>

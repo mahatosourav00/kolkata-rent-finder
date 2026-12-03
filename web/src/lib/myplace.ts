@@ -87,6 +87,18 @@ export function isShortMapLink(text: string): boolean {
   return /^(https?:\/\/)?(maps\.app\.goo\.gl|goo\.gl\/maps)(\/|$)/i.test(text.trim())
 }
 
+/** Ask our route service where a short Google Maps link leads; null if it can't say. */
+export async function expandShortLink(link: string): Promise<string | null> {
+  try {
+    const r = await fetch(`/api/expand?${new URLSearchParams({ u: /^https?:/i.test(link) ? link : `https://${link}` })}`)
+    if (!r.ok) return null
+    const d = (await r.json()) as { url?: string }
+    return typeof d.url === 'string' ? d.url : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Read a point from what someone pastes: "22.5726, 88.3639", or a Google Maps, OpenStreetMap or
  * Apple Maps link. Returns null when no point can be found. Does not check the city (see inCity).

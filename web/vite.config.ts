@@ -32,6 +32,7 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
         globIgnores: ['sample-listings.json'],
         runtimeCaching: [

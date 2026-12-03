@@ -21,6 +21,7 @@ import { countExtra, readFilters, writeFilters, type Filters, type Sort } from '
 import { useTheme } from '../lib/theme'
 import { groupRepeats, useRentStats } from '../lib/insights'
 import { useMyPlace, usePicking } from '../lib/myplace'
+import { useTrips } from '../lib/travel'
 import { useSaved } from '../lib/saved'
 import type { Near } from '../lib/places'
 import { KINDS, rupees, type Kind, type Listing } from '../lib/types'
@@ -66,19 +67,21 @@ export function SearchPage() {
   const [guide, setGuide] = useState(firstVisit)
   const key = writeFilters(filters).toString()
   const origin = useMyPlace()
+  const trips = useTrips()
   const picking = usePicking()
   const saved = useSaved()
   const stats = useRentStats()
   // Closest-first needs a place; without one fall back to the best match.
   const sortBy: Sort = filters.sort === 'near' && !origin ? 'best' : filters.sort
-  const originKey = sortBy === 'near' && origin ? `${origin.lat},${origin.lng}` : ''
+  // Shortest trip re-ranks when the routed times arrive or the mode changes.
+  const originKey = sortBy === 'near' && origin ? `${origin.lat},${origin.lng},${trips.mode},${trips.routed}` : ''
 
   useEffect(() => setPage(0), [key])
 
   useEffect(() => {
     let live = true
     if (page === 0) setList({ state: 'loading' })
-    searchListings({ ...filters, sort: sortBy }, page, sortBy === 'near' ? origin : null)
+    searchListings({ ...filters, sort: sortBy }, page, sortBy === 'near' ? origin : null, sortBy === 'near' ? (l) => trips.of(l)?.minutes ?? null : null)
       .then((data) => live && setList({ state: 'ok', data }))
       .catch((e: Error) => live && setList({ state: 'error', message: e.message }))
     return () => {
@@ -304,7 +307,7 @@ export function SearchPage() {
                     </option>
                   ))}
                 <option value="near" disabled={!origin}>
-                  {origin ? `Closest to ${origin.label}` : isWide ? 'Closest to your place (set it above)' : 'Closest to your place (set it in filters)'}
+                  {origin ? `Shortest trip to ${origin.label}` : isWide ? 'Shortest trip to your place (set it above)' : 'Shortest trip to your place (set it in filters)'}
                 </option>
               </select>
             </label>
