@@ -20,7 +20,7 @@ import { getListing, isLive, mapPoints, PAGE, searchListings } from '../lib/data
 import { countExtra, readFilters, writeFilters, type Filters, type Sort } from '../lib/filters'
 import { useTheme } from '../lib/theme'
 import { groupRepeats, useRentStats } from '../lib/insights'
-import { useMyPlace } from '../lib/myplace'
+import { useMyPlace, usePicking } from '../lib/myplace'
 import { useSaved } from '../lib/saved'
 import type { Near } from '../lib/places'
 import { KINDS, rupees, type Kind, type Listing } from '../lib/types'
@@ -66,6 +66,7 @@ export function SearchPage() {
   const [guide, setGuide] = useState(firstVisit)
   const key = writeFilters(filters).toString()
   const origin = useMyPlace()
+  const picking = usePicking()
   const saved = useSaved()
   const stats = useRentStats()
   // Closest-first needs a place; without one fall back to the best match.
@@ -205,7 +206,7 @@ export function SearchPage() {
   const clear = () => update({ ...EMPTY, sort: filters.sort })
 
   return (
-    <div className="stage" data-sheet={snap} data-card={card ? 'open' : undefined}>
+    <div className="stage" data-sheet={snap} data-card={card ? 'open' : undefined} data-picking={picking ? '' : undefined}>
       <div className="stage__map">
         <Suspense fallback={<div className="map" aria-busy="true" aria-label="Loading map" />}>
           <MapView points={points} area={filters.area} focus={focus} selected={card} onSelect={select} theme={theme} padding={padding} nearby={nearby} place={place} onArea={(area) => update({ ...filters, area })} />

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { searchLocal, searchWider, setMyPlace, useMyPlace, type PlaceHit } from '../lib/myplace'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { inCity, isShortMapLink, parseLocation, searchLocal, searchWider, setMyPlace, setPicking, useMyPlace, type PlaceHit } from '../lib/myplace'
 
 /** Set the office or college that distances are measured from. Stays on this phone only. */
 export function MyPlacePicker() {
@@ -9,9 +10,20 @@ export function MyPlacePicker() {
   const [hits, setHits] = useState<PlaceHit[]>([])
   const [state, setState] = useState<'idle' | 'busy' | 'none' | 'error'>('idle')
   const [msg, setMsg] = useState('')
+  const [pinLabel, setPinLabel] = useState('My place')
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // A pasted link or "22.57, 88.36" is a point, not a search.
+  const pinned = useMemo(() => parseLocation(q), [q])
+  const short = useMemo(() => isShortMapLink(q), [q])
 
   useEffect(() => {
     if (!open) return
+    if (pinned || short) {
+      setHits([])
+      setState('idle')
+      return
+    }
     let live = true
     const t = setTimeout(() => {
       searchLocal(q).then((h) => {
@@ -24,13 +36,27 @@ export function MyPlacePicker() {
       live = false
       clearTimeout(t)
     }
-  }, [q, open])
+  }, [q, open, pinned, short])
 
   const pick = (h: { label: string; lat: number; lng: number }) => {
     setMyPlace({ label: h.label, lat: h.lat, lng: h.lng })
     setOpen(false)
     setQ('')
     setHits([])
+  }
+
+  const confirmPin = () => {
+    if (!pinned) return
+    pick({ label: pinLabel.trim() || 'My place', ...pinned })
+    setPinLabel('My place')
+  }
+
+  /** Close the sheet and let the map take over; the map page is the home page. */
+  const onMap = () => {
+    setOpen(false)
+    setQ('')
+    setPicking(true)
+    if (pathname !== '/') navigate('/')
   }
 
   const wider = async () => {
@@ -96,11 +122,27 @@ export function MyPlacePicker() {
           type="search"
           value={q}
           autoFocus
-          placeholder="For example Sector V, Jadavpur University, Howrah"
+          placeholder="Name, address, or paste a Google Maps link"
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
         />
       </label>
+      {pinned && inCity(pinned.lat, pinned.lng) && (
+        <div className="myplace__pinned">
+          <strong>Pinned location</strong>
+          <label className="label">
+            Name it
+            <input className="input" value={pinLabel} maxLength={60} onChange={(e) => setPinLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && confirmPin()} />
+          </label>
+          <button type="button" className="btn" onClick={confirmPin}>
+            Use this location
+          </button>
+        </div>
+      )}
+      {pinned && !inCity(pinned.lat, pinned.lng) && <p className="form__error small">That point is outside Kolkata, so we can’t use it here.</p>}
+      {short && (
+        <p className="small muted">We can’t open short links from here. Open the link, then copy the full address from the browser bar and paste that.</p>
+      )}
       {hits.length > 0 && (
         <ul className="hits" aria-label="Matching places">
           {hits.map((h) => (
@@ -114,9 +156,13 @@ export function MyPlacePicker() {
         </ul>
       )}
       {state === 'none' && <p className="small muted">Nothing on our list matches.</p>}
+      <p className="small muted">Can’t find it? Paste its Google Maps link, or pick it on the map.</p>
       {state === 'error' && <p className="form__error small">{msg}</p>}
       <div className="actions">
-        {q.trim().length >= 3 && (
+        <button type="button" className="btn btn--secondary" onClick={onMap}>
+          Pick on the map
+        </button>
+        {q.trim().length >= 3 && !pinned && !short && (
           <button type="button" className="btn btn--secondary" onClick={wider} disabled={state === 'busy'} aria-busy={state === 'busy'}>
             {state === 'busy' ? 'Searching…' : 'Search all addresses'}
           </button>
