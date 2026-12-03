@@ -32,16 +32,17 @@ export interface SearchResult {
 }
 
 type Origin = { lat: number; lng: number } | null
+type TripMin = ((l: Listing) => number | null) | null
 
 
-export async function searchListings(f: Filters, page = 0, origin: Origin = null): Promise<SearchResult> {
+export async function searchListings(f: Filters, page = 0, origin: Origin = null, tripMin: TripMin = null): Promise<SearchResult> {
   if (!supabase) {
-    const all = sortRows((await loadSample()).filter((l) => matches(l, f)), f.sort, await rentStatsMap(), origin)
+    const all = sortRows((await loadSample()).filter((l) => matches(l, f)), f.sort, await rentStatsMap(), origin, tripMin)
     return { rows: all.slice(0, (page + 1) * PAGE), total: all.length }
   }
   if (!SERVER_SORTS.includes(f.sort)) {
     // Rank every matching listing here (score, value, distance...), then fetch the full rows for this page.
-    const pts = sortRows(await mapPoints(f), f.sort, await rentStatsMap(), origin)
+    const pts = sortRows(await mapPoints(f), f.sort, await rentStatsMap(), origin, tripMin)
     const ids = pts.slice(0, (page + 1) * PAGE).map((p) => p.id!)
     if (ids.length === 0) return { rows: [], total: 0 }
     // Ids go in the address, so ask in batches: a long list makes the request too long.

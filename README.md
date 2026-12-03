@@ -166,6 +166,15 @@ Workers & Pages > Create > Pages > Connect to Git, choose this repository, then:
 
 Every push to `main` redeploys. No redirect rules are needed, because Pages serves `index.html` for every route of a single-page app.
 
+### 4. Trip times (optional, free)
+
+The app shows how long a trip from "my place" takes. That needs a routing key kept off the phone, so the `functions/` folder (a Cloudflare Pages Function, built with the site) calls [OpenRouteService](https://openrouteservice.org/) for you.
+
+1. Make a free account at openrouteservice.org and copy an API token (about 500 matrix and 2,000 directions requests a day).
+2. In the Pages project: Settings > Variables and Secrets > add a **secret** named `ORS_API_KEY`. Redeploy.
+
+Answers are cached for 30 days on Cloudflare for points rounded to about 100 m. Without the key, or when the daily limit is used up, the app shows rough estimates from the straight line and says so. Short Google Maps links (`maps.app.goo.gl`) are also opened by this function; nothing is stored. Only the map point of "my place" is sent, never a name or address.
+
 ### Sharing it
 
 Put the `pages.dev` link in an Instagram bio, a story link sticker or a QR code. Instagram and Facebook open links in their own browser, where "Add to Home screen" doesn't work. Tell people to tap **⋮ > Open in Chrome**, then **Add to Home screen**.
@@ -191,4 +200,4 @@ Put the `pages.dev` link in an Instagram bio, a story link sticker or a QR code.
 
 ## Takedowns and privacy
 
-Any site or poster can ask for a listing or photos to be removed by [opening an issue](https://github.com/mahatosourav00/kolkata-rent-finder/issues) (the About page links there). The rows are deleted and, if a portal asks, its photos are switched off or its adapter is turned off. The app keeps no tracking or analytics. Shortlists and preferences stay in the browser.
+Any site or poster can ask for a listing or photos to be removed by [opening an issue](https://github.com/mahatosourav00/kolkata-rent-finder/issues) (the About page links there). The rows are deleted and, if a portal asks, its photos are switched off or its adapter is turned off. The app keeps no tracking or analytics. Shortlists and preferences stay in the browser. "My place" stays on the phone too; to work out trip times only its coordinates (rounded to about 100 m) go to the routing service.

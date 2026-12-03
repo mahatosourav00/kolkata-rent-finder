@@ -1,6 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { inCity, isShortMapLink, parseLocation, searchLocal, searchWider, setMyPlace, setPicking, useMyPlace, type PlaceHit } from '../lib/myplace'
+import { TravelMode } from './TravelMode'
+import {
+  expandShortLink,
+  inCity,
+  isShortMapLink,
+  parseLocation,
+  searchLocal,
+  searchWider,
+  setMyPlace,
+  setPicking,
+  useMyPlace,
+  type PlaceHit,
+} from '../lib/myplace'
+
+const PRIVACY = 'Saved on this phone. To work out trip times, only the map point is sent to our route service (OpenRouteService).'
 
 /** Set the office or college that distances are measured from. Stays on this phone only. */
 export function MyPlacePicker() {
@@ -44,6 +58,26 @@ export function MyPlacePicker() {
     setQ('')
     setHits([])
   }
+
+  const [expanding, setExpanding] = useState(false)
+  const [expandedMsg, setExpandedMsg] = useState('')
+  // A short Google link can only be opened by our route service (the browser is not allowed to).
+  useEffect(() => {
+    setExpandedMsg('')
+    if (!short) return
+    let live = true
+    setExpanding(true)
+    expandShortLink(q.trim())
+      .then((url) => {
+        if (!live) return
+        if (url && parseLocation(url)) setQ(url)
+        else setExpandedMsg('We couldn’t read that link. Open it, then copy the full address from the browser bar and paste that.')
+      })
+      .finally(() => live && setExpanding(false))
+    return () => {
+      live = false
+    }
+  }, [short, q])
 
   const confirmPin = () => {
     if (!pinned) return
@@ -96,15 +130,19 @@ export function MyPlacePicker() {
       <div className="myplace">
         <span className="myplace__label">Distances from</span>
         {place ? (
-          <span className="myplace__row">
-            <strong>{place.label}</strong>
-            <button type="button" className="link-btn" onClick={() => setOpen(true)}>
-              Change
-            </button>
-            <button type="button" className="link-btn" onClick={() => setMyPlace(null)}>
-              Remove
-            </button>
-          </span>
+          <>
+            <span className="myplace__row">
+              <strong>{place.label}</strong>
+              <button type="button" className="link-btn" onClick={() => setOpen(true)}>
+                Change
+              </button>
+              <button type="button" className="link-btn" onClick={() => setMyPlace(null)}>
+                Remove
+              </button>
+            </span>
+            <TravelMode />
+            <p className="small muted">{PRIVACY}</p>
+          </>
         ) : (
           <button type="button" className="btn btn--secondary btn--block" onClick={() => setOpen(true)}>
             Set your office or college
@@ -132,7 +170,13 @@ export function MyPlacePicker() {
           <strong>Pinned location</strong>
           <label className="label">
             Name it
-            <input className="input" value={pinLabel} maxLength={60} onChange={(e) => setPinLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && confirmPin()} />
+            <input
+              className="input"
+              value={pinLabel}
+              maxLength={60}
+              onChange={(e) => setPinLabel(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && confirmPin()}
+            />
           </label>
           <button type="button" className="btn" onClick={confirmPin}>
             Use this location
@@ -140,9 +184,7 @@ export function MyPlacePicker() {
         </div>
       )}
       {pinned && !inCity(pinned.lat, pinned.lng) && <p className="form__error small">That point is outside Kolkata, so we can’t use it here.</p>}
-      {short && (
-        <p className="small muted">We can’t open short links from here. Open the link, then copy the full address from the browser bar and paste that.</p>
-      )}
+      {short && (expandedMsg ? <p className="small muted">{expandedMsg}</p> : expanding && <p className="small muted">Opening the link…</p>)}
       {hits.length > 0 && (
         <ul className="hits" aria-label="Matching places">
           {hits.map((h) => (
@@ -174,7 +216,7 @@ export function MyPlacePicker() {
           Cancel
         </button>
       </div>
-      <p className="small muted">Saved on this phone only. Address search uses OpenStreetMap.</p>
+      <p className="small muted">{PRIVACY} Address search uses OpenStreetMap.</p>
     </div>
   )
 }

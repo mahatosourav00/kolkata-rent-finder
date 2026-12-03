@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AREAS, type Area } from '../lib/areas'
 import type { RentStat } from '../lib/data'
-import { hubTrips } from '../lib/hubs'
+import { HUBS, hubTrips } from '../lib/hubs'
+import { loadHubTimes } from '../lib/travel'
 import { km } from '../lib/myplace'
 import { countWithin, GROUP_OF, GROUPS, LABEL, loadPlaces, metres, type PlaceCat } from '../lib/places'
 import { rupees } from '../lib/types'
@@ -56,7 +57,16 @@ export function AreaFacilities({ area }: { area: Area }) {
 }
 
 export function AreaTrips({ area }: { area: Area }) {
-  const trips = hubTrips(area.slug, area.lat, area.lng)
+  const [routed, setRouted] = useState<Record<string, number> | null>(null)
+  useEffect(() => {
+    setRouted(null)
+    let live = true
+    loadHubTimes(area.lat, area.lng, HUBS).then((t) => live && setRouted(t))
+    return () => {
+      live = false
+    }
+  }, [area.lat, area.lng])
+  const trips = hubTrips(area.slug, area.lat, area.lng).map((t) => ({ ...t, driveMin: routed?.[t.hub.id] ?? t.driveMin }))
   const anyDrive = trips.some((t) => t.driveMin != null)
   return (
     <div className="table-wrap">
