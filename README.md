@@ -168,10 +168,11 @@ Every push to `main` redeploys. No redirect rules are needed, because Pages serv
 
 ### 4. Trip times (optional, free)
 
-The app shows how long a trip from "my place" takes. That needs a routing key kept off the phone, so the `functions/` folder (a Cloudflare Pages Function, built with the site) calls [OpenRouteService](https://openrouteservice.org/) for you.
+The app shows how long a trip from "my place" takes. That needs a routing key kept off the phone, so the `functions/` folder (a Cloudflare Pages Function, built with the site) calls [OpenRouteService](https://openrouteservice.org/) for you (its API moved to `api.heigit.org/openrouteservice` in April 2026; the function already uses the new address).
 
 1. Make a free account at openrouteservice.org and copy an API token (about 500 matrix and 2,000 directions requests a day).
 2. In the Pages project: Settings > Variables and Secrets > add a **secret** named `ORS_API_KEY`. Redeploy.
+3. To try it on your computer, put `ORS_API_KEY=...` in a file named `.dev.vars` (git-ignored), run `npm --prefix web run build`, then `npx wrangler pages dev web/dist`.
 
 Answers are cached for 30 days on Cloudflare for points rounded to about 100 m. Without the key, or when the daily limit is used up, the app shows rough estimates from the straight line and says so. Short Google Maps links (`maps.app.goo.gl`) are also opened by this function; nothing is stored. Only the map point of "my place" is sent, never a name or address.
 

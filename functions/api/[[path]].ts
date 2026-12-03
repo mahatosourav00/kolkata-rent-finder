@@ -15,6 +15,8 @@ interface Env {
 type Point = [number, number] // lat, lng
 
 export const PROFILES = ['driving-car', 'cycling-regular', 'foot-walking'] as const
+// api.openrouteservice.org was retired on 2026-04-28 (HTTP 410); the service now lives under api.heigit.org.
+const ORS_BASE = 'https://api.heigit.org/openrouteservice'
 const MAX_TO = 100
 const CACHE_SECONDS = 30 * 24 * 3600
 // South, west, north, east of every city we serve. Keep Kolkata in step with web/src/lib/myplace.ts.
@@ -65,9 +67,9 @@ async function cached(key: string, make: () => Promise<Response>): Promise<Respo
 
 async function ors(env: Env, path: string, init?: RequestInit): Promise<Response | { busy: true } | { error: true }> {
   if (!env.ORS_API_KEY) return { error: true }
-  const r = await fetch(`https://api.openrouteservice.org${path}`, {
+  const r = await fetch(`${ORS_BASE}${path}`, {
     ...init,
-    headers: { Authorization: env.ORS_API_KEY, 'content-type': 'application/json', accept: 'application/json', ...(init?.headers ?? {}) },
+    headers: { Authorization: env.ORS_API_KEY, 'content-type': 'application/json', accept: 'application/json, application/geo+json', ...(init?.headers ?? {}) },
   })
   if (r.status === 429 || r.status === 403) return { busy: true }
   if (!r.ok) return { error: true }
