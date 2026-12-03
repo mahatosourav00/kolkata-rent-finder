@@ -49,7 +49,7 @@ export function AreaFacilities({ area }: { area: Area }) {
         </div>
       ))}
       <p className="small muted">
-        Within 1.5 km of the middle of the area, as mapped on OpenStreetMap. Smaller shops and bus stops are often missing from the map.
+        Within 1.5 km of the middle of the area, as listed on OpenStreetMap and Overture Maps. Smaller shops and bus stops are often missing from the map.
       </p>
     </div>
   )

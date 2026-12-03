@@ -22,6 +22,11 @@ export function useNearby(l: Listing | null): Nearby | null {
   return n
 }
 
+/** A Google Maps search for that kind of place around a pin, for when open maps come up empty. */
+function googleSearch(what: string, lat: number, lng: number): string {
+  return `https://www.google.com/maps/search/${encodeURIComponent(what.toLowerCase())}/@${lat},${lng},16z`
+}
+
 export function NearbySection({ l, nearby, onPlace }: { l: Listing; nearby: Nearby | null; onPlace?: (p: Near) => void }) {
   if (l.lat == null || l.lng == null) return null
   if (!nearby)
@@ -53,7 +58,12 @@ export function NearbySection({ l, nearby, onPlace }: { l: Listing; nearby: Near
                 return (
                   <li key={cat} className="place place--none">
                     <span className="place__cat">{LABEL[cat]}</span>
-                    <span className="place__dist">None mapped within 2 km</span>
+                    <span className="place__dist">
+                      None found on open maps within 2 km.{' '}
+                      <a href={googleSearch(LABEL[cat], l.lat!, l.lng!)} target="_blank" rel="noopener noreferrer">
+                        Check on Google Maps
+                      </a>
+                    </span>
                   </li>
                 )
               const count = cat === 'bus' ? nearby.within500.bus ?? 0 : 0
@@ -86,7 +96,7 @@ export function NearbySection({ l, nearby, onPlace }: { l: Listing; nearby: Near
         </div>
       ))}
       <p className="muted small">
-        Straight-line distances to places mapped on OpenStreetMap (updated {updated}). Some shops and bus stops may not be mapped yet.
+        Straight-line distances to places from OpenStreetMap contributors and Overture Maps Foundation (updated {updated}). Some shops and bus stops may be missing.
       </p>
     </section>
   )

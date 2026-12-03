@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { AREAS } from './areas'
-import { LABEL, loadPlaces, metres } from './places'
+import { LABEL, loadPlaces, loadSearchPlaces, metres } from './places'
 
 export interface MyPlace {
   label: string
@@ -174,6 +174,12 @@ export async function searchLocal(query: string): Promise<PlaceHit[]> {
       if (s >= 0) hits.push({ label: p.name, lat: p.lat, lng: p.lng, kind: LABEL[p.cat], score: s })
     }),
   )
+  // Offices, tech parks and malls: only in this file, so it loads here and not with the app.
+  const more = await loadSearchPlaces().catch(() => [])
+  for (const p of more) {
+    const s = score(p.name)
+    if (s >= 0) hits.push({ label: p.name, lat: p.lat, lng: p.lng, kind: p.kind, score: s })
+  }
   hits.sort((a, b) => a.score - b.score || a.label.length - b.label.length)
   const seen = new Set<string>()
   return hits

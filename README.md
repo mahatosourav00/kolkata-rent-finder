@@ -8,7 +8,7 @@ It is built for people hunting for a room in Kolkata: students, people moving fo
 
 **Find**
 - A full-screen map of Kolkata and around with the rent on every pin, clustered when zoomed out. It has street, satellite and 3D views, plus light and dark themes.
-- Metro lines, plus metro stations, railway stations, bus stops, markets, hospitals and more from OpenStreetMap.
+- Metro lines, plus metro stations, railway stations, bus stops, markets, hospitals and more from OpenStreetMap and Overture Maps.
 - Filters:
   - kind of place: 1 RK, 1 to 4+ BHK, PG, shared room
   - area and rent range (from and up to)
@@ -78,12 +78,18 @@ flowchart LR
 | `collector/` | Python (standard library only, run with `uv`): one adapter per site, a normaliser, area matching, and the Supabase writer |
 | `collector/krf/sources/` | `magicbricks.py`, `squareyards.py`, `propertywala.py`, `telegram.py` |
 | `data/areas.json` | About 70 areas of Kolkata and around, with name aliases and centres. Shared by the collector and the app |
-| `data/places.json` | Stations, bus stops, markets, hospitals and more, plus the metro lines, from OpenStreetMap |
+| `data/places.json` | Stations, bus stops, markets, hospitals and more, plus the metro lines, from OpenStreetMap and Overture Maps |
+| `data/search_places.json` | Named offices, tech parks, colleges, hospitals and malls, used only by the "my place" search |
 | `data/commutes.json` | Optional car times from each area to the main hubs |
 | `supabase/migrations/` | Tables, row-level security, reports, caps and summaries (0001 to 0010) |
 | `.github/workflows/` | `collect.yml` (every 6 hours), `places.yml` (weekly), `test.yml` (every push) |
 | `scripts/` | `probe_sources.py` re-checks which sites can be collected; `fetch_places.py` refreshes places; `area_commutes.py` builds commute times |
 | `docs/sources.md` | The record of what each site allows and why |
+
+## Where the data comes from
+
+- Listings: public pages of Magicbricks, Square Yards and PropertyWala, and public Telegram channels, collected politely (see `docs/sources.md`).
+- Maps and places: © OpenStreetMap contributors (ODbL), and places from the Overture Maps Foundation (CDLA-Permissive-2.0; built from Meta, Microsoft and Foursquare sources). Where both list the same place, OpenStreetMap wins. Map tiles from OpenFreeMap, satellite imagery from Esri.
 
 ## Run it on your computer
 
