@@ -1,7 +1,7 @@
 name: Refresh nearby places
 
 # Weekly: download metro/rail stations, bus stops, markets, hospitals and more from
-# OpenStreetMap into data/places.json, and commit it if anything changed. The commit
+# OpenStreetMap and Overture Maps into data/places.json and data/search_places.json, and commit it if anything changed. The commit
 # triggers a new Cloudflare Pages build, so the app picks up the new file.
 on:
   schedule:
@@ -24,16 +24,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install the Overture Maps downloader
+        run: pip install overturemaps
       - name: Download places
         run: python scripts/fetch_places.py
       - name: Commit if changed
         run: |
-          if git diff --quiet -- data/places.json; then
+          if git diff --quiet -- data/places.json data/search_places.json; then
             echo "No change."
             exit 0
           fi
           git config user.name "places-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/places.json
-          git commit -m "Refresh nearby places from OpenStreetMap"
+          git add data/places.json data/search_places.json
+          git commit -m "Refresh nearby places from OpenStreetMap and Overture Maps"
           git push

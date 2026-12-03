@@ -71,6 +71,29 @@ export function loadPlaces(): Promise<Index> {
   return loading
 }
 
+interface SearchDoc {
+  kinds: string[]
+  places: [number, number, string, number][]
+}
+
+export interface SearchPlace {
+  lat: number
+  lng: number
+  name: string
+  kind: string
+}
+
+let searchLoading: Promise<SearchPlace[]> | null = null
+
+/** Named offices, campuses, colleges and malls, only for the "my place" search; loads when the picker opens. */
+export function loadSearchPlaces(): Promise<SearchPlace[]> {
+  searchLoading ??= import('../../../data/search_places.json').then((mod) => {
+    const doc = (mod.default ?? mod) as unknown as SearchDoc
+    return doc.places.map(([lat, lng, name, k]) => ({ lat, lng, name, kind: doc.kinds[k] }))
+  })
+  return searchLoading
+}
+
 /** Straight-line metres; exact enough within a few km. */
 export function metres(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const x = ((lng2 - lng1) * Math.PI) / 180 * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180)

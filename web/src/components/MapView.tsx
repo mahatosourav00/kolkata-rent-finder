@@ -265,7 +265,7 @@ export function MapView({ points, area, focus = null, selected = null, onSelect,
       pitch: look.current.threeD ? PITCH : 0,
       bearing: look.current.threeD ? BEARING : 0,
       maxPitch: 70,
-      attributionControl: { compact: true },
+      attributionControl: { compact: true, customAttribution: '<a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a>' },
     })
     m.setPadding(firstPadding.current)
     // Phones pinch to zoom and twist to turn, so they get only the find-me button, up by the thumb.

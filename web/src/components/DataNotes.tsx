@@ -47,7 +47,7 @@ export function MethodNote({ onGuide }: { onGuide?: () => void }) {
           <strong>The score</strong> (out of 10): {RECIPE}
         </li>
         <li>Listings first posted more than {MAX_AGE_DAYS} days ago are left out, and the same flat posted twice is shown once.</li>
-        <li>Distances are straight lines to places mapped on OpenStreetMap; roads add a bit.</li>
+        <li>Distances are straight lines to places on OpenStreetMap and Overture Maps; roads add a bit.</li>
       </ul>
       <p className="small method__links">
         <Link to="/about">Where listings come from</Link>
